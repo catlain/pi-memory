@@ -1,15 +1,27 @@
 import type { KnowledgeAsset } from "./asset-catalog";
+import { facetOrigin, parseWordEntry, type WordEntry } from "./word-entry";
 
-/** 资产元数据词表：spec frontmatter keywords 优先 / 记忆文件名 kw 段 / spec capability 名回退 */
-export function kwOf(asset: KnowledgeAsset): string[] {
+/** 资产词目集：spec frontmatter 词（frontmatter 形归一）/ 记忆文件名 kw 段词（文件名形归一），统一内部表示 */
+function wordEntriesOf(asset: KnowledgeAsset): WordEntry[] {
 	if (asset.entry.startsWith("openspec/")) {
-		if (asset.kws && asset.kws.length) return asset.kws;
+		if (asset.kws && asset.kws.length) return asset.kws.map((k) => parseWordEntry(k, "frontmatter"));
 		const cap = asset.entry.split("/")[2] ?? "";
-		return cap ? [cap.toLowerCase()] : [];
+		return cap ? [parseWordEntry(cap.toLowerCase(), "filename")] : [];
 	}
 	const stem = asset.entry.split("/").pop() ?? "";
 	const kwPart = stem.replace(/\.md$/, "").split("--")[1] ?? "";
-	return kwPart.split(",").map((k) => k.trim().toLowerCase()).filter((k) => k.length >= 2);
+	return kwPart
+		.split(",")
+		.map((k) => k.trim().toLowerCase())
+		.filter((k) => k.length >= 2)
+		.map((k) => parseWordEntry(k, "filename"));
+}
+
+/** 资产元数据词表（展示串）：facet 词目转文件名形 `facet-主词`（S2 输出侧统一形），legacy 词原样；spec keywords 优先 / 记忆 kw 段 / capability 名回退 */
+export function kwOf(asset: KnowledgeAsset): string[] {
+	return wordEntriesOf(asset)
+		.map((e) => (e.facet ? `${e.facet}-${e.word}` : e.word))
+		.filter((k) => k.length >= 2);
 }
 
 /** 词库构建：全部资产词表去重（按长度降序，进判定 question，纯受限选择） */
@@ -19,14 +31,29 @@ export function buildVocabulary(assets: KnowledgeAsset[]): string[] {
 	return [...s].sort((x, y) => y.length - x.length);
 }
 
-/** 判定输出解析：词级容错（分隔符拆分 + 短词过滤），返回 null=判定作废 */
+/** S2 输出 token 归一：词目记法（facet- / facet: 前缀，或含 = 的同义记法）→ 主词；其余原样 */
+function normalizeToken(t: string, origin: "filename" | "frontmatter" | null): string {
+	const e = parseWordEntry(t, origin ?? "filename");
+	return e.facet ? e.word : t;
+}
+
+/** 判定输出解析：词级容错（分隔符拆分 + 短词过滤 + 词目记法归一到主形），返回 null=判定作废。
+ *  `|` 不再作一级分隔（同义记法如 `domain-子代理|subagent` 需整词归一）；无 facet 前缀的含 `|` token 仍按旧语义切分 */
 export function parseKeywords(raw: string): string[] | null {
 	const lines = raw.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 	if (lines.length === 1 && /^(无|none|n\/a)$/i.test(lines[0])) return [];
 	const out: string[] = [];
 	for (const line of lines) {
-		const toks = line.split(/[\s,，、;；|]+/).filter((t) => t.length >= 2 && t.length <= 40);
-		for (const t of toks.slice(0, 3)) if (!out.includes(t)) out.push(t);
+		const toks: string[] = [];
+		for (const t of line.split(/[\s,，、;；]+/)) {
+			const origin = facetOrigin(t);
+			if (origin || t.includes("=")) toks.push(normalizeToken(t, origin));
+			else if (t.includes("|")) toks.push(...t.split("|"));
+			else toks.push(t);
+		}
+		for (const t of toks.filter((t) => t.length >= 2 && t.length <= 40).slice(0, 3)) {
+			if (!out.includes(t)) out.push(t);
+		}
 	}
 	return out.length ? out.slice(0, 5) : null;
 }
@@ -56,12 +83,13 @@ export function parseTopics(raw: string): string[] | null {
 	return out.length ? out.slice(0, 5) : null;
 }
 
-/** 纯倒排匹配：选中词 ∈ 资产词表即命中（无自创兜底，desc 不参与匹配） */
+/** 纯倒排匹配：按词目 forms（主词+同义）建索引，查询词命中任一形态即选中该资产（S1 自由文本领域名恰为同义形态也天然覆盖）；无自创兜底，desc 不参与匹配 */
 export function matchAssets(keywords: string[], assets: KnowledgeAsset[]): KnowledgeAsset[] {
 	const kws = keywords.map((k) => k.trim().toLowerCase()).filter((k) => k.length >= 2);
 	const hits: KnowledgeAsset[] = [];
 	for (const a of assets) {
-		if (kwOf(a).some((k) => kws.includes(k)) && !hits.some((h) => h.entry === a.entry)) hits.push(a);
+		const matched = wordEntriesOf(a).some((e) => e.forms.some((f) => kws.includes(f.toLowerCase())));
+		if (matched && !hits.some((h) => h.entry === a.entry)) hits.push(a);
 	}
 	return hits;
 }
