@@ -60,4 +60,10 @@ describe("两段 system prompt 的契约要点", () => {
 		expect(MAP_SYSTEM_PROMPT).toMatch(/词库/);
 		expect(MAP_SYSTEM_PROMPT).toMatch(/原样/);
 	});
+
+	it("S2 facet 联动：五类前缀引导 + 类别对齐，无禁令清单（普遍性描述）", () => {
+		expect(MAP_SYSTEM_PROMPT).toMatch(/tech-[\/]{1,}domain-[\/]{1,}entity-[\/]{1,}behavior-[\/]{1,}pitfall-/);
+		expect(MAP_SYSTEM_PROMPT).toMatch(/类别对齐|类别一致/);
+		expect(MAP_SYSTEM_PROMPT).not.toMatch(/不要解释|不要箭头|不要编号/);
+	});
 });

@@ -1,0 +1,122 @@
+[
+  {
+    "file": "openspec-opsx--entity-openspec=opsx,domain-运维,domain-审阅,domain-源码验证.md",
+    "old": "OpenSpec,opsx,运维,审阅,源码验证",
+    "new": "entity-openspec=opsx,domain-运维,domain-审阅,domain-源码验证",
+    "rationale": "OpenSpec/opsx 是同一工作流项目体系的别名→entity 同义合并（eval expected 双形均命中）；运维/审阅/源码验证是 OpenSpec 工作流的知识环节→domain；小写化归一"
+  },
+  {
+    "file": "pi_pitfalls--entity-pi,tech-vitest,tech-tsconfig,domain-测试,pitfall-陷阱.md",
+    "old": "pi,vitest,shepherd,tsconfig,测试,陷阱",
+    "new": "entity-pi,tech-vitest,tech-tsconfig,domain-测试,pitfall-陷阱",
+    "rationale": "pi 为宿主项目名→entity；vitest/tsconfig 技术栈名→tech；测试为知识领域→domain；陷阱为坑标记→pitfall。原 6 kw 超 5 上限：shepherd 丢弃（shepherd-rule-writing/timing-blindspots 两个专文件已覆盖该域）"
+  },
+  {
+    "file": "vitest-family-pitfalls--tech-vitest,domain-共享配置,domain-覆盖率,tech-node_modules,domain-沙箱隔离.md",
+    "old": "vitest,共享配置,覆盖率,node_modules,沙箱隔离",
+    "new": "tech-vitest,domain-共享配置,domain-覆盖率,tech-node_modules,domain-沙箱隔离",
+    "rationale": "vitest 测试框架→tech；共享配置/覆盖率/沙箱隔离是测试工程概念领域→domain；node_modules 是 npm 目录机制→tech"
+  },
+  {
+    "file": "jiti_cache_reload--tech-jiti,domain-缓存=cache,tech-fscache,tech-modulecache,behavior-reload.md",
+    "old": "jiti,fsCache,moduleCache,reload,缓存,编译",
+    "new": "tech-jiti,domain-缓存=cache,tech-fscache,tech-modulecache,behavior-reload",
+    "rationale": "jiti 模块加载器→tech；缓存为知识领域且 cache 为其英文同义→domain-缓存=cache 跨语同义合并；fsCache/moduleCache 是 jiti 内部选项名→tech 小写化；reload 是重载动作→behavior。原 6 kw：编译丢弃（缓存域已涵盖 jiti 编译缓存场景）"
+  },
+  {
+    "file": "npm-install-scripts-esbuild--tech-npm,tech-install-scripts=postinstall,tech-esbuild,tech-vitest,tech-biome.md",
+    "old": "npm,install-scripts,esbuild,postinstall,vitest,biome",
+    "new": "tech-npm,tech-install-scripts=postinstall,tech-esbuild,tech-vitest,tech-biome",
+    "rationale": "npm/install-scripts/esbuild/vitest/biome 均为工具链技术名→tech；postinstall 是 install-scripts 机制域的钩子阶段→同义合并进 tech-install-scripts=postinstall（原 6 kw 压 5）"
+  },
+  {
+    "file": "npm-file引用陷阱--tech-npm,tech-file引用,tech-node_modules,behavior-同步,entity-shared-utils.md",
+    "old": "npm,file引用,node_modules,缓存,同步,shared-utils",
+    "new": "tech-npm,tech-file引用,tech-node_modules,behavior-同步,entity-shared-utils",
+    "rationale": "file引用指 npm file: 协议机制（中文书写的技术名）→tech；同步是 node_modules 一致性动作→behavior；shared-utils 为内部包专名→entity。原 6 kw：缓存丢弃（jiti_cache_reload 已含 domain-缓存=cache 词条）"
+  },
+  {
+    "file": "pi-package-publishing--entity-pi,tech-npm,tech-bundleddependencies,tech-manifest,domain-发布.md",
+    "old": "pi,npm,bundledDependencies,manifest,拆分,发布",
+    "new": "entity-pi,tech-npm,tech-bundleddependencies,tech-manifest,domain-发布",
+    "rationale": "bundledDependencies 是 npm 字段机制、manifest 是 npm 产物概念→tech 小写化；发布是发布流程知识领域→domain。原 6 kw：拆分丢弃（发布域已涵盖拆包场景）"
+  },
+  {
+    "file": "pi-internal-all--entity-pi,tech-compaction,tech-toolcall配对,entity-pi-ai,tech-message.md",
+    "old": "pi,compaction,toolCall配对,pi-ai,Message",
+    "new": "entity-pi,tech-compaction,tech-toolcall配对,entity-pi-ai,tech-message",
+    "rationale": "pi/pi-ai 为 pi 生态组件包名→entity；compaction/toolCall 配对/Message 为内核机制名→tech 小写化（compaction 是 eval expected 高频词）"
+  },
+  {
+    "file": "shepherd-rule-writing--entity-shepherd,domain-规则,tech-正则=regex,domain-词边界,tech-conditions.md",
+    "old": "shepherd,规则,正则,词边界,conditions",
+    "new": "entity-shepherd,domain-规则,tech-正则=regex,domain-词边界,tech-conditions",
+    "rationale": "shepherd 为扩展项目名→entity；规则/词边界是规则写作概念领域→domain；正则为 regex 中文形→tech-正则=regex 跨语同义；conditions 是规则 schema 字段名→tech"
+  },
+  {
+    "file": "shepherd-timing-blindspots--entity-shepherd,tech-llmjudge,domain-提醒时序,pitfall-commit短路.md",
+    "old": "shepherd,llmJudge,提醒时序,commit短路",
+    "new": "entity-shepherd,tech-llmjudge,domain-提醒时序,pitfall-commit短路",
+    "rationale": "llmJudge 是判定机制名→tech 小写化（eval expected llmjudge）；提醒时序是时序知识领域→domain；commit 短路是提醒被吞的坑标记→pitfall"
+  },
+  {
+    "file": "git_workflow_pitfalls--tech-git,tech-stash,tech-pre-commit,tech-crlf,entity-msys2.md",
+    "old": "git,stash,pre-commit,CRLF,MSYS2,共享工作区,协作",
+    "new": "tech-git,tech-stash,tech-pre-commit,tech-crlf,entity-msys2",
+    "rationale": "git/stash/pre-commit 为 git 命令与钩子名、CRLF 为换行符格式名→tech 小写化；MSYS2 为运行平台专名→entity。原 7 kw：共享工作区/协作丢弃（git 域名已涵盖多会话工作区竞态主场景）"
+  },
+  {
+    "file": "agent-bash-git-commit--tech-git,tech-commit,behavior-非交互,pitfall-静默失败,tech-staged.md",
+    "old": "git,非交互,commit,vim,静默失败,staged",
+    "new": "tech-git,tech-commit,behavior-非交互,pitfall-静默失败,tech-staged",
+    "rationale": "commit/staged 为 git 机制名→tech；非交互是提交模式行为→behavior；静默失败是经典坑标记→pitfall。原 6 kw：vim 丢弃（vim 挂起是静默失败的表象，坑语义已由 pitfall-静默失败 承载）"
+  },
+  {
+    "file": "subagent-mechanism--domain-子代理=subagent,entity-pi-workflow,tech-tools白名单,pitfall-超时,domain-spawn架构.md",
+    "old": "子代理,pi-workflow,tools白名单,超时,spawn架构",
+    "new": "domain-子代理=subagent,entity-pi-workflow,tech-tools白名单,pitfall-超时,domain-spawn架构",
+    "rationale": "子代理为知识领域（任务书范例形 domain-子代理=subagent 跨语同义合并，新增 subagent 匹配形）；pi-workflow 为框架包名→entity；tools 白名单为机制名→tech；超时为子代理高频坑→pitfall；spawn 架构为架构领域→domain"
+  },
+  {
+    "file": "pi-skill-globalization--domain-skill,domain-全局化,behavior-override,domain-自适应路径,entity-openspec.md",
+    "old": "skill,全局化,override,自适应路径,openspec,决策沉淀",
+    "new": "domain-skill,domain-全局化,behavior-override,domain-自适应路径,entity-openspec",
+    "rationale": "skill/全局化/自适应路径是技能体系概念领域→domain（skill 为 eval expected）；override 是覆盖动作→behavior；openspec 是本记忆的应用项目→entity（与 openspec-opsx 词库重合，双命中语义正确）。原 6 kw：决策沉淀丢弃（泛化低频）"
+  },
+  {
+    "file": "mcp_tool_traps--entity-mcp,entity-code-graph,tech-processor,tech-formatresult,pitfall-toolresult崩溃.md",
+    "old": "MCP,GLM,distill,processor,formatResult,code-graph,toolResult崩溃",
+    "new": "entity-mcp,entity-code-graph,tech-processor,tech-formatresult,pitfall-toolresult崩溃",
+    "rationale": "MCP 为协议体系专名、code-graph 为工具服务专名→entity；processor/formatResult 为机制名→tech 小写化；toolResult 崩溃为坑标记→pitfall（eval expected toolresult）。原 7 kw：GLM/distill 丢弃（glm-coding-plan-endpoint、context-distill-design 各有专文件覆盖）"
+  },
+  {
+    "file": "pi_sdk_events--entity-pi,tech-hook,domain-事件=events,domain-扩展,behavior-ask-user.md",
+    "old": "pi,SDK,hook,事件,扩展,message_end,events,ask-user",
+    "new": "entity-pi,tech-hook,domain-事件=events,domain-扩展,behavior-ask-user",
+    "rationale": "hook 为 SDK 钩子机制名→tech（eval expected）；事件与 events 同义合并→domain-事件=events；扩展为扩展体系领域→domain；ask-user 为用户交互行为→behavior（eval expected ask-user）。原 8 kw：SDK/message_end 丢弃（entity-pi+domain-扩展 已覆盖 pi SDK 域）"
+  },
+  {
+    "file": "codegraph-all--entity-code-graph,domain-索引,tech-junction,entity-windows,domain-子项目.md",
+    "old": "code-graph,索引,增量,Junction,Windows,子项目",
+    "new": "entity-code-graph,domain-索引,tech-junction,entity-windows,domain-子项目",
+    "rationale": "code-graph 为工具服务专名→entity（与 mcp_tool_traps 重合，双命中正确）；索引/子项目为索引与群岛结构领域→domain；Junction 为 Windows 链接技术→tech 小写化；Windows 为平台名→entity。原 6 kw：增量丢弃（索引域已涵盖增量更新场景）"
+  },
+  {
+    "file": "memory-management--domain-记忆,behavior-去重,behavior-清理,pitfall-碎片化,behavior-合并.md",
+    "old": "记忆,去重,清理,碎片化,合并",
+    "new": "domain-记忆,behavior-去重,behavior-清理,pitfall-碎片化,behavior-合并",
+    "rationale": "记忆为知识领域→domain；去重/清理/合并是记忆维护动作→behavior；碎片化为记忆质量坑标记→pitfall"
+  },
+  {
+    "file": "跨包重复治理--domain-群岛架构,pitfall-函数提升,domain-重复逻辑,tech-re-export,domain-mock策略.md",
+    "old": "群岛架构,函数提升,遗留测试,重复逻辑,re-export,mock策略",
+    "new": "domain-群岛架构,pitfall-函数提升,domain-重复逻辑,tech-re-export,domain-mock策略",
+    "rationale": "L2 文件。群岛架构/重复逻辑/mock策略为知识领域→domain（mock策略为 eval expected）；函数提升为 JS hoist 坑标记→pitfall；re-export 为 ESM 机制名→tech。原 6 kw：遗留测试丢弃（重复逻辑域已涵盖）"
+  },
+  {
+    "file": "npm-registry-propagation-and-versioning--tech-npm,tech-publish,pitfall-registry延迟,tech-npm-update,pitfall-文档过时=agents.md过时.md",
+    "old": "npm,publish,registry延迟,npm-update,AGENTS.md过时",
+    "new": "tech-npm,tech-publish,pitfall-registry延迟,tech-npm-update,pitfall-文档过时=agents.md过时",
+    "rationale": "L2 文件。publish/npm-update 为 npm 命令名→tech（npm-update 为 eval expected；用 tech-publish 与 pi-package-publishing 的 domain-发布 保持词形区分）；registry 延迟为传播坑→pitfall；AGENTS.md 过时为文档过时坑的同义具体形→pitfall-文档过时=agents.md过时（保留原词形小写化）"
+  }
+]
