@@ -5,8 +5,42 @@
 // 矩阵复刻线上的 SYSTEM_PROMPT/question/parseKeywords/词库构建（routing.ts + keyword-routing.ts）——包装不同则结论对线上无效
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const compat = require("C:/Users/Administrator/.pi/agent/git/github.com/catlain/_sdk-link/node_modules/@earendil-works/pi-ai/dist/compat.js");
+
+// ── 词目解析：优先 jiti 加载 lib/word-entry.ts（与线上 memory_update 校验同一实现），不可用则用内联副本 ──
+function loadWordEntry() {
+	const tsPath = fileURLToPath(new URL("../lib/word-entry.ts", import.meta.url));
+	for (const j of ["jiti", "C:/Users/Administrator/.pi/agent/git/github.com/catlain/_sdk-link/node_modules/jiti"]) {
+		try {
+			const createJiti = require(j);
+			const mod = createJiti(fileURLToPath(import.meta.url))(tsPath);
+			if (typeof mod.parseWordEntry === "function") return mod.parseWordEntry;
+		} catch { /* 试下一个候选 */ }
+	}
+	return parseWordEntryLite;
+}
+
+// ⚠ 同步义务：jiti 不可用时的兑底副本——语法规则必须与 lib/word-entry.ts 保持一致
+//（受控五类 / 文件名形 `facet-` 前缀 / frontmatter 形 `facet:` 前缀 / 同义 `=|` 切分 / 同 facet 剥前缀 / 跨 facet·空主词回退 legacy）
+function parseWordEntryLite(raw, origin) {
+	const s = String(raw).trim();
+	const alt = "tech|domain|entity|behavior|pitfall";
+	const m = s.match(new RegExp(`^(${alt})${origin === "filename" ? "-" : ":"}`, "i"));
+	if (!m) return { facet: null, word: s, forms: [s] };
+	const facet = m[1].toLowerCase();
+	const parts = s.slice(m[0].length).split(/[=|]/).map((p) => p.trim()).filter(Boolean);
+	if (!parts[0]) return { facet: null, word: s, forms: [s] };
+	const forms = [parts[0]];
+	for (const syn of parts.slice(1)) {
+		const sm = syn.match(new RegExp(`^(${alt})[-:]`, "i"));
+		if (sm) { if (sm[1].toLowerCase() !== facet) return { facet: null, word: s, forms: [s] }; const st = syn.slice(sm[0].length); if (st) forms.push(st); } else forms.push(syn);
+	}
+	return { facet, word: parts[0], forms };
+}
+
+const parseWordEntry = loadWordEntry();
 
 const HOME = process.env.USERPROFILE ?? process.env.HOME;
 const AGENT = `${HOME}/.pi/agent`;
@@ -20,33 +54,39 @@ const SYSTEM_PROMPT =
 function buildVocab(cwd) {
 	const s = new Set();
 	const wordAssets = new Map(); // 词→资产集合（对齐线上 matchAssets 倒排语义）
-	const reg = (word, asset) => {
-		const w = word.trim().toLowerCase();
-		if (w.length < 2) return;
-		s.add(w);
-		if (!wordAssets.has(w)) wordAssets.set(w, new Set());
-		wordAssets.get(w).add(asset);
+	// 经 word-entry 解析：词表展示统一文件名形（facet-主词）；评测词目命中走 forms（主词+同义+展示形均倒排到资产）
+	const reg = (raw, origin, asset) => {
+		const e = parseWordEntry(raw, origin);
+		const display = e.facet ? `${e.facet}-${e.word}` : e.word;
+		if (display.trim().length < 2) return;
+		s.add(display);
+		for (const w of new Set([display, ...e.forms])) {
+			const k = w.trim().toLowerCase();
+			if (k.length < 2) continue;
+			if (!wordAssets.has(k)) wordAssets.set(k, new Set());
+			wordAssets.get(k).add(asset);
+		}
 	};
 	for (const dir of [`${AGENT}/memory`, `${cwd}/.pi/memory`]) {
 		if (existsSync(dir)) for (const f of readdirSync(dir)) if (f.endsWith(".md")) {
 			const stem = f.replace(/\.md$/, "");
 			const kw = stem.split("--")[1] ?? "";
-			for (const k of kw.split(",")) reg(k, stem);
+			for (const k of kw.split(",")) reg(k, "filename", stem);
 		}
 	}
 	const specs = `${cwd}/openspec/specs`;
 	if (existsSync(specs))
 		for (const cap of readdirSync(specs)) {
 			const asset = `openspec/specs/${cap}/spec.md`;
-			reg(cap, asset);
+			reg(cap, "frontmatter", asset);
 			const p2 = `${specs}/${cap}/spec.md`;
 			if (!existsSync(p2)) continue;
 			const fm = readFileSync(p2, "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/);
 			if (!fm) continue;
 			const inline = fm[1].match(/^keywords:\s*\[(.*)\]\s*$/m);
-			if (inline) { for (const k of inline[1].split(",")) reg(k, asset); continue; }
+			if (inline) { for (const k of inline[1].split(",")) reg(k, "frontmatter", asset); continue; }
 			const block = fm[1].match(/^keywords:\s*\n((?:\s+-\s+.+\n?)+)/m);
-			if (block) for (const line of block[1].split("\n")) reg(line.replace(/^\s*-\s*/, ""), asset);
+			if (block) for (const line of block[1].split("\n")) reg(line.replace(/^\s*-\s*/, ""), "frontmatter", asset);
 		}
 	return { words: [...s].sort((x, y) => y.length - x.length), wordAssets };
 }

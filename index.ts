@@ -30,7 +30,7 @@ import {
 	MAX_FILE_LINES,
 	SOFT_FILE_LIMIT,
 } from "./lib/types";
-import { rebuildIndex } from "./lib/writer";
+import { checkKeywordFacets, rebuildIndex } from "./lib/writer";
 import { registerRouting } from "./lib/routing-register";
 
 export default function memoryToolsExtension(pi: ExtensionAPI) {
@@ -178,6 +178,14 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 
 			const filePath = path.join(targetDir, fileName);
 			const parsed = parseFileName(fileName);
+			// keyword-taxonomy 2.1：kw 段 facet 前缀校验（非法 facet/非法字符拒绝；全 legacy 放行+警告）
+			const kwCheck = checkKeywordFacets(parsed.keywords);
+			if (kwCheck.error) {
+				return {
+					content: [{ type: "text", text: kwCheck.error }],
+					details: {},
+				};
+			}
 			const isOverwrite = fs.existsSync(filePath);
 			const contentBytes = Buffer.byteLength(params.content, "utf-8");
 			const MAX_CONTENT_BYTES = 50_000; // 50KB
@@ -275,7 +283,7 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 				content: [
 					{
 						type: "text",
-						text: `✅ ${action}: ${fileName} (${contentLines} 行)${totalWarning}`,
+						text: `✅ ${action}: ${fileName} (${contentLines} 行)${totalWarning}${kwCheck.legacyHint ?? ""}`,
 					},
 				],
 				details: {},
