@@ -9,17 +9,16 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const compat = require("C:/Users/Administrator/.pi/agent/git/github.com/catlain/_sdk-link/node_modules/@earendil-works/pi-ai/dist/compat.js");
 
-// ── 词目解析：优先 jiti 加载 lib/word-entry.ts（与线上 memory_update 校验同一实现），不可用则用内联副本 ──
-function loadWordEntry() {
-	const tsPath = fileURLToPath(new URL("../lib/word-entry.ts", import.meta.url));
+// ── jiti 加载基建：本地 node_modules → _sdk-link 绝对路径 → 兜底 null（词目/S2 提示词均与线上 lib 同源） ──
+function loadTsExport(tsPath, pick) {
 	for (const j of ["jiti", "C:/Users/Administrator/.pi/agent/git/github.com/catlain/_sdk-link/node_modules/jiti"]) {
 		try {
-			const createJiti = require(j);
-			const mod = createJiti(fileURLToPath(import.meta.url))(tsPath);
-			if (typeof mod.parseWordEntry === "function") return mod.parseWordEntry;
+			const mod = require(j)(fileURLToPath(import.meta.url))(tsPath);
+			const v = pick(mod);
+			if (v != null) return v;
 		} catch { /* 试下一个候选 */ }
 	}
-	return parseWordEntryLite;
+	return null;
 }
 
 // ⚠ 同步义务：jiti 不可用时的兑底副本——语法规则必须与 lib/word-entry.ts 保持一致
@@ -40,15 +39,16 @@ function parseWordEntryLite(raw, origin) {
 	return { facet, word: parts[0], forms };
 }
 
-const parseWordEntry = loadWordEntry();
+const parseWordEntry = loadTsExport(fileURLToPath(new URL("../lib/word-entry.ts", import.meta.url)), (m) => (typeof m.parseWordEntry === "function" ? m.parseWordEntry : null)) ?? parseWordEntryLite;
+const mapPrompt = loadTsExport(fileURLToPath(new URL("../lib/keyword-routing.ts", import.meta.url)), (m) => (typeof m.MAP_SYSTEM_PROMPT === "string" ? m.MAP_SYSTEM_PROMPT : null));
+if (mapPrompt === null) console.error("WARN: prompt fallback to inline"); // 输出头部通告：提示词接线失败，回退内联兜底
 
 const HOME = process.env.USERPROFILE ?? process.env.HOME;
 const AGENT = `${HOME}/.pi/agent`;
-const SYSTEM_PROMPT =
+// ⚠ 同步义务：jiti 不可用时的提示词兜底副本——核心契约须与 lib/keyword-routing.ts 的 MAP_SYSTEM_PROMPT 一致（词库内选词/≤5/无合适输出无）
+const SYSTEM_PROMPT = mapPrompt ??
 	"你是主题路由标注器。你会收到一个主题词库和一段 AI 工作记录（含 [叙述]/[tool]/[tool✗] 三类标签行，报错信号已在行内）。" +
-	"你的任务：【只能从词库中选出】与工作记录最相关的主题关键词，每行一个，最多 5 个。" +
-	"禁止自创词库外的词；词库内确实无合适项时只输出：无。" +
-	"只输出词本身，不要解释、不要编号、不要标点符号前后缀。";
+	"你的任务：【只能从词库中选出】与工作记录最相关的主题关键词，每行一个，最多 5 个。禁止自创词库外的词；词库内确实无合适项时只输出：无。只输出词本身，不要解释、不要编号、不要标点符号前后缀。";
 
 /** 词库构建（复刻 asset-catalog + kwOf：记忆文件名 kw 段 ∪ spec capability 名） */
 function buildVocab(cwd) {

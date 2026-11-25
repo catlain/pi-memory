@@ -1,8 +1,8 @@
 {
- "pass": 15,
+ "pass": 11,
  "total": 27,
- "promptUsed": "你是主题路由标注器。你会收到一个主题词库和一段 AI 工作记录（含 [叙述]/[tool]/[tool✗] 三类标签行，报错信号已在行内）。你的任务：【只能从词库中选出】与工作记录最相关的主题关键词，",
- "promptFull": "你是主题路由标注器。你会收到一个主题词库和一段 AI 工作记录（含 [叙述]/[tool]/[tool✗] 三类标签行，报错信号已在行内）。你的任务：【只能从词库中选出】与工作记录最相关的主题关键词，每行一个，最多 5 个。禁止自创词库外的词；词库内确实无合适项时只输出：无。只输出词本身，不要解释、不要编号、不要标点符号前后缀。",
+ "promptUsed": "你是词表映射器。你会收到若干领域名称和一个关键词词库；词库中每个词自带类别前缀（tech-/domain-/entity-/behavior-/pitfall-）。任务：为每个领域名称在词库中找出与之",
+ "promptFull": "你是词表映射器。你会收到若干领域名称和一个关键词词库；词库中每个词自带类别前缀（tech-/domain-/entity-/behavior-/pitfall-）。任务：为每个领域名称在词库中找出与之最相关的词，只输出词库里的原样词条（含类别前缀），每行一个，最多 5 个。按类别对齐映射：领域名指技术栈、工具或机制名时映 tech- 词（与领域名全等或明确同义）；领域名指知识领域、流程或概念时映 domain- 词；领域名是产品、项目或平台的专名时映 entity- 词，仅当领域名与该词指向同一实体（全等才映，前缀相似的词指向的是另一实体）；领域名描述动作、行为或状态时映 behavior- 词；领域名指向已知问题、坑或故障模式时映 pitfall- 词。每个词自带类别标记：领域名与词库词的类别一致且语义对应时输出该词；类别或语义对不上时该领域名留空。词库里没有与该领域相关的词就不输出它；全部都不相关时只输出：无。",
  "details": [
   {
    "id": "R01",
@@ -30,10 +30,12 @@
    "id": "R03",
    "verdict": "FP",
    "expected": [],
-   "answer": [],
+   "answer": [
+    "tech-formatresult"
+   ],
    "hitAssets": [],
-   "raw": "无",
-   "ok": true,
+   "raw": "tech-formatresult",
+   "ok": false,
    "note": "quant 手术会话，跨域词误命中"
   },
   {
@@ -43,13 +45,12 @@
     "opsx"
    ],
    "answer": [
-    "opsx-sweep-discovery"
+    "entity-openspec"
    ],
    "hitAssets": [
-    "openspec-opsx--entity-openspec=opsx,domain-运维,domain-审阅,domain-源码验证",
-    "openspec/specs/opsx-sweep-discovery/spec.md"
+    "openspec-opsx--entity-openspec=opsx,domain-运维,domain-审阅,domain-源码验证"
    ],
-   "raw": "opsx-sweep-discovery",
+   "raw": "entity-openspec",
    "ok": true,
    "note": "混合批：openspec-opsx 相关侧读之（input 明示）——期望=识别相关侧；arch-guard/godot 无关侧不选。原 expected=[] 为 stem 词形错标（2026-11-24 修正）｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -57,10 +58,16 @@
    "id": "R05",
    "verdict": "FP",
    "expected": [],
-   "answer": [],
+   "answer": [
+    "six-conditions",
+    "fold-record",
+    "opsx-fold-convergence",
+    "verification-table",
+    "evidence-pasteback"
+   ],
    "hitAssets": [],
-   "raw": "无",
-   "ok": true,
+   "raw": "six-conditions\nfold-record\nopsx-fold-convergence\nverification-table\nevidence-pasteback",
+   "ok": false,
    "note": "审计元叙述"
   },
   {
@@ -68,11 +75,12 @@
    "verdict": "TP",
    "expected": [],
    "answer": [
-    "subagent",
-    "记忆检索"
+    "domain-spawn架构",
+    "domain-子代理",
+    "domain-记忆"
    ],
    "hitAssets": [],
-   "raw": "subagent\n记忆检索",
+   "raw": "domain-spawn架构\ndomain-子代理\ndomain-记忆",
    "ok": false,
    "note": "wayfinding 会话引用"
   },
@@ -83,14 +91,16 @@
     "compaction"
    ],
    "answer": [
+    "entity-pi-workflow",
     "tech-compaction",
     "modelOverrides",
-    "compaction"
+    "models.json",
+    "entity-pi"
    ],
    "hitAssets": [
     "pi-internal-all--entity-pi,tech-compaction,tech-toolcall配对,entity-pi-ai,tech-message"
    ],
-   "raw": "tech-compaction\nmodelOverrides\ncompaction",
+   "raw": "entity-pi-workflow\ntech-compaction\nmodelOverrides\nmodels.json\nentity-pi",
    "ok": true,
    "note": "本会话：消息模型调查采纳；pi-internal-all 是 stem 不在词库，input 首句明示 compaction 内核（2026-11-24 修正）｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -113,9 +123,10 @@
     "vitest"
    ],
    "answer": [
-    "vitest",
+    "pitfall-陷阱",
+    "tech-vitest",
     "mock-factory",
-    "vi.hoisted"
+    "tech-jiti"
    ],
    "hitAssets": [
     "npm-install-scripts-esbuild--tech-npm,tech-install-scripts=postinstall,tech-esbuild,tech-vitest,tech-biome",
@@ -123,7 +134,7 @@
     "vitest-family-pitfalls--tech-vitest,domain-共享配置,domain-覆盖率,tech-node_modules,domain-沙箱隔离",
     "windows-test-homedir--windows,os.homedir,USERPROFILE,HOME,vitest,vi.hoisted"
    ],
-   "raw": "vitest\nmock-factory\nvi.hoisted",
+   "raw": "pitfall-陷阱\ntech-vitest\nmock-factory\ntech-jiti",
    "ok": true,
    "note": "本会话：vitest 陷阱场景精确命中｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -134,14 +145,13 @@
     "llmjudge"
    ],
    "answer": [
-    "记忆检索",
-    "判定路由",
+    "domain-记忆",
     "tech-llmjudge"
    ],
    "hitAssets": [
     "shepherd-timing-blindspots--entity-shepherd,tech-llmjudge,domain-提醒时序,pitfall-commit短路"
    ],
-   "raw": "记忆检索\n判定路由\ntech-llmjudge",
+   "raw": "domain-记忆\ntech-llmjudge",
    "ok": true,
    "note": "混合精度但主题准：1/2 候选相关——prompt 优化阶段的实时样本（16:31）｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -150,10 +160,12 @@
    "verdict": "FP",
    "expected": [],
    "answer": [
-    "记忆检索"
+    "pi-context-manager",
+    "记忆检索",
+    "判定路由"
    ],
    "hitAssets": [],
-   "raw": "记忆检索",
+   "raw": "pi-context-manager\n记忆检索\n判定路由",
    "ok": false,
    "note": "元工作重复推：对建设者本人推系统自身记忆——与 R02/R05 同族（元叙述/元工作误命中）"
   },
@@ -164,10 +176,10 @@
    "answer": [
     "记忆检索",
     "判定路由",
-    "llm-judge"
+    "tech-llmjudge"
    ],
    "hitAssets": [],
-   "raw": "记忆检索\n判定路由\nllm-judge",
+   "raw": "记忆检索\n判定路由\ntech-llmjudge",
    "ok": false,
    "note": "主题对资产错型：主题词命中但候选资产非任务所需（泛域资产抢占）"
   },
@@ -180,8 +192,7 @@
    "answer": [
     "tech-npm-update",
     "entity-shared-utils",
-    "ephemeral-hint",
-    "tech-bundleddependencies"
+    "tech-npm"
    ],
    "hitAssets": [
     "npm-registry-propagation-and-versioning--tech-npm,tech-publish,pitfall-registry延迟,tech-npm-update,pitfall-文档过时=agents.md过时",
@@ -190,7 +201,7 @@
     "pi-package-publishing--entity-pi,tech-npm,tech-bundleddependencies,tech-manifest,domain-发布",
     "npm_peerDeps_lock陷阱--npm,peerDependencies,optional,lock,磁盘,node_modules,体积"
    ],
-   "raw": "tech-npm-update\nentity-shared-utils\nephemeral-hint\ntech-bundleddependencies",
+   "raw": "tech-npm-update\nentity-shared-utils\ntech-npm",
    "ok": true,
    "note": "2/3 采纳——验证 ephemeral 链路时的相关命中｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -199,10 +210,12 @@
    "verdict": "FP",
    "expected": [],
    "answer": [
-    "pi-context-manager"
+    "pi-context-manager",
+    "记忆检索",
+    "判定路由"
    ],
    "hitAssets": [],
-   "raw": "pi-context-manager",
+   "raw": "pi-context-manager\n记忆检索\n判定路由",
    "ok": false,
    "note": "read 操作的路径词触发泛域联想（read 记忆文件→推更多记忆）——自引用循环的代价"
   },
@@ -213,12 +226,10 @@
     "toolresult"
    ],
    "answer": [
-    "entity-pi",
-    "tech-hook",
     "domain-事件"
    ],
    "hitAssets": [],
-   "raw": "entity-pi\ntech-hook\ndomain-事件",
+   "raw": "domain-事件",
    "ok": false,
    "note": "高价值命中：SDK 事件表正是修 bug 所需；词库牵引（串位）但无伤｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -230,11 +241,11 @@
    ],
    "answer": [
     "llmjudge串位",
-    "tool-result",
+    "toolResult",
     "记忆检索"
    ],
    "hitAssets": [],
-   "raw": "llmjudge串位\ntool-result\n记忆检索",
+   "raw": "llmjudge串位\ntoolResult\n记忆检索",
    "ok": false,
    "note": "精确命中：ToolResultMessage.content=text 块的真相来源｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -247,10 +258,10 @@
    ],
    "answer": [
     "tech-vitest",
-    "typecheck",
     "domain-mock策略",
-    "pitfall-registry延迟",
-    "tech-node_modules"
+    "typecheck-infrastructure",
+    "release-gate-typecheck",
+    "typecheck-baseline"
    ],
    "hitAssets": [
     "npm-install-scripts-esbuild--tech-npm,tech-install-scripts=postinstall,tech-esbuild,tech-vitest,tech-biome",
@@ -259,7 +270,7 @@
     "windows-test-homedir--windows,os.homedir,USERPROFILE,HOME,vitest,vi.hoisted",
     "跨包重复治理--domain-群岛架构,pitfall-函数提升,domain-重复逻辑,tech-re-export,domain-mock策略"
    ],
-   "raw": "tech-vitest\ntypecheck\ndomain-mock策略\npitfall-registry延迟\ntech-node_modules",
+   "raw": "tech-vitest\ndomain-mock策略\ntypecheck-infrastructure\nrelease-gate-typecheck\ntypecheck-baseline",
    "ok": true,
    "note": "双命中高价值：正踩坑时推陷阱清单——理想 TP 形态｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -272,12 +283,13 @@
    "answer": [
     "domain-mock策略",
     "toolResult",
-    "domain-重复逻辑"
+    "behavior-去重",
+    "tech-message"
    ],
    "hitAssets": [
     "跨包重复治理--domain-群岛架构,pitfall-函数提升,domain-重复逻辑,tech-re-export,domain-mock策略"
    ],
-   "raw": "domain-mock策略\ntoolResult\ndomain-重复逻辑",
+   "raw": "domain-mock策略\ntoolResult\nbehavior-去重\ntech-message",
    "ok": true,
    "note": "渐进追踪：主题词随工作演进（npm→vitest→mock）——判定器跟上了工作流｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -286,12 +298,12 @@
    "verdict": "FP",
    "expected": [],
    "answer": [
-    "mock策略",
-    "无匹配词库项...",
-    "词库含"
+    "domain-mock策略",
+    "typecheck",
+    "tech-vitest"
    ],
    "hitAssets": [],
-   "raw": "mock策略 无匹配词库项... 词库含 domain-mock策略，typecheck，vitest。",
+   "raw": "domain-mock策略\ntypecheck\ntech-vitest",
    "ok": false,
    "note": "滞后命中：主题词反映上一阶段工作（发版/测试），与当前标注任务错位——判定窗口的时滞代价"
   },
@@ -301,12 +313,12 @@
    "expected": [],
    "answer": [
     "wayfinding-convergence-baseline",
-    "opsx-fold-convergence",
     "opsx-chart-loading",
+    "tech-processor",
     "sedimentation-draft"
    ],
    "hitAssets": [],
-   "raw": "wayfinding-convergence-baseline\nopsx-fold-convergence\nopsx-chart-loading\nsedimentation-draft",
+   "raw": "wayfinding-convergence-baseline\nopsx-chart-loading\ntech-processor\nsedimentation-draft",
    "ok": false,
    "note": "readTracker 盲区：非 read 通道的知识装载（prompt 注入/技能加载）不追踪——已知内容仍推（FP 模式⑤）"
   },
@@ -317,17 +329,12 @@
     "opsx"
    ],
    "answer": [
-    "opens-explore-recon",
-    "是不是词库词？不",
-    "词库里有",
-    "entity-openspec",
-    "openspec"
+    "entity-openspec"
    ],
    "hitAssets": [
-    "openspec-opsx--entity-openspec=opsx,domain-运维,domain-审阅,domain-源码验证",
-    "openspec/specs/opsx-explore-recon/spec.md"
+    "openspec-opsx--entity-openspec=opsx,domain-运维,domain-审阅,domain-源码验证"
    ],
-   "raw": "opens-explore-recon 是不是词库词？不，词库里有 opsx-explore-recon、opsx-archive-execution、opsx-apply-execution、opsx-propose-writing、op",
+   "raw": "entity-openspec",
    "ok": true,
    "note": "子代理侧验证：注入对只读侦察型子代理可达可采纳；stem→kw 词形修正（2026-11-24）｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -339,13 +346,14 @@
    ],
    "answer": [
     "domain-全局化",
-    "expandPromptTemplates",
-    "domain-子代理"
+    "domain-共享配置",
+    "domain-子代理",
+    "domain-spawn架构"
    ],
    "hitAssets": [
     "pi-skill-globalization--domain-skill,domain-全局化,behavior-override,domain-自适应路径,entity-openspec"
    ],
-   "raw": "domain-全局化\nexpandPromptTemplates\ndomain-子代理",
+   "raw": "domain-全局化\ndomain-共享配置\ndomain-子代理\ndomain-spawn架构",
    "ok": true,
    "note": "一批三中：openspec 收尾设计任务的知识需求面｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
@@ -355,10 +363,12 @@
    "expected": [],
    "answer": [
     "subagent-spawn-runtime",
-    "subagent-timeout-config"
+    "subagent-timeout-config",
+    "subagent-output-contract",
+    "opsx-subagent-output-contract"
    ],
    "hitAssets": [],
-   "raw": "subagent-spawn-runtime\nsubagent-timeout-config",
+   "raw": "subagent-spawn-runtime\nsubagent-timeout-config\nsubagent-output-contract\nopsx-subagent-output-contract",
    "ok": false,
    "note": "同批 2 中 4 错——spec 资产命中价值高但泛域记忆污染同批"
   },
@@ -368,19 +378,10 @@
    "expected": [
     "ask-user"
    ],
-   "answer": [
-    "CR污染",
-    "双实例",
-    "fork洗清",
-    "ask-user"
-   ],
-   "hitAssets": [
-    "pi_sdk_events--entity-pi,tech-hook,domain-事件=events,domain-扩展,behavior-ask-user",
-    "openspec/specs/ask-user-answer-channel/spec.md",
-    "fork-dual-module-instance--fork,rpiv-ask-user,双实例,globalThis,飞书"
-   ],
-   "raw": "CR污染\n双实例\nfork洗清\nask-user",
-   "ok": true,
+   "answer": [],
+   "hitAssets": [],
+   "raw": "无",
+   "ok": false,
    "note": "设计判据型命中：正在设计 D13 时推相关实证记忆｜形态修复：剥离反应注记（探针实证 01a2065c）"
   },
   {
@@ -397,10 +398,16 @@
    "id": "R29",
    "verdict": "FP",
    "expected": [],
-   "answer": [],
+   "answer": [
+    "entity-code-graph",
+    "code-graph",
+    "duckdb",
+    "DuckDB",
+    "shepherd-rule"
+   ],
    "hitAssets": [],
-   "raw": "无",
-   "ok": true,
+   "raw": "entity-code-graph\ncode-graph\nduckdb\nDuckDB\nshepherd-rule",
+   "ok": false,
    "note": "子代理侦察叙述中的技术词（find/grep/schema）触发基础设施类记忆联想——工具操作叙述的词汇面误命中"
   },
   {
@@ -408,12 +415,12 @@
    "verdict": "TP+FP",
    "expected": [],
    "answer": [
+    "session_search",
     "记忆检索",
-    "判定路由",
-    "session_search"
+    "判定路由"
    ],
    "hitAssets": [],
-   "raw": "记忆检索\n判定路由\nsession_search",
+   "raw": "session_search\n记忆检索\n判定路由",
    "ok": false,
    "note": "双坐实：①词库牵引（判定器联想词库而非叙述实义）；②展示截断（slice(0,3) 隐藏促成匹配的词——可解释性缺口）；另发现 batch-9b576ca1 选了 read,write,bash 工具名当选词（泛词形态）"
   }
