@@ -17,9 +17,11 @@
 | 载体 | facet 前缀 | 同义分隔 | 例 |
 |------|-----------|---------|----|
 | **文件名** kw 段 | `facet-` | `=` | `topic--tech-duckdb=duck.md` |
-| **frontmatter** keywords | `facet:` | `\|` | `keywords: [tech:duckdb\|duck]` |
+| **frontmatter** keywords | `facet:` | `\|` | `keywords: ["tech:duckdb\|duck"]` |
 
 - 主词+同义合并为一个词条（form），路由命中任一 form 即命中该词条。
+- frontmatter 数组项**规范形为双引号**（YAML plain scalar 边角最少）；解析器对成对引号剥离，无引号形同样可读。
+- S2 只看得到主词（词库展示形 `facet-主词`），同义词仅作直接匹配兜底——选词以主词可辨识、facet 归类正确为先。
 - 同 facet 带前缀的同义（`domain-子代理=domain-sub`）解析时剥前缀容错；跨 facet（`tech-a=domain-b`）整词回退 legacy。
 - `:` 与 `|` 在文件名非法（NTFS 拒绝或 ADS 静默丢）——文件名载体一律用 `-` 与 `=`。
 

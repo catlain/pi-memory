@@ -40,17 +40,22 @@ export function collectMemoryAssets(cwd: string): KnowledgeAsset[] {
 	return assets;
 }
 
-/** spec frontmatter 的 keywords 行解析：`keywords: [a, b, c]` 或 `keywords:\n  - a` → 词数组（无 frontmatter/无字段 → null，走 capability 回退） */
+/** 单个 keywords 数组项归一：去首尾空白 → 剥成对引号（规范形为双引号数组项，无引号形同义；不成对引号原样保留）→ 小写化 */
+function normKeyword(raw: string): string {
+	return raw.trim().replace(/^(["'])([\s\S]*)\1$/, "$2").trim().toLowerCase();
+}
+
+/** spec frontmatter 的 keywords 行解析（数组项成对引号剥离）：`keywords: [a, b, c]` 或 `keywords:\n  - a` → 词数组（无 frontmatter/无字段 → null，走 capability 回退） */
 function parseSpecKeywords(text: string): string[] | null {
 	const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
 	if (!fm) return null;
 	const inline = fm[1].match(/^keywords:\s*\[(.*)\]\s*$/m);
 	if (inline) {
-		return inline[1].split(",").map((s) => s.trim()).filter((s) => s.length >= 2).map((s) => s.toLowerCase());
+		return inline[1].split(",").map(normKeyword).filter((s) => s.length >= 2);
 	}
 	const blockMatch = fm[1].match(/^keywords:\s*\n((?:\s+-\s+.+\n?)+)/m);
 	if (blockMatch) {
-		return blockMatch[1].split("\n").map((l) => l.replace(/^\s*-\s*/, "").trim()).filter((s) => s.length >= 2).map((s) => s.toLowerCase());
+		return blockMatch[1].split("\n").map((l) => normKeyword(l.replace(/^\s*-\s*/, ""))).filter((s) => s.length >= 2);
 	}
 	return null;
 }

@@ -75,6 +75,36 @@ describe("collectSpecAssets", () => {
 		const a = specs.find((s) => s.entry.includes("cap-bl"));
 		expect(a?.kws).toEqual(["foo", "bar"]);
 	});
+	// 引号剥离（keyword-taxonomy 规范形为双引号数组项；解析须对双引号/单引号/无引号三形同义）
+	const writeSpec = (cap: string, frontmatter: string) => {
+		fs.mkdirSync(path.join(tmpRoot, "openspec", "specs", cap), { recursive: true });
+		fs.writeFileSync(
+			path.join(tmpRoot, "openspec", "specs", cap, "spec.md"),
+			`---\n${frontmatter}\n---\n\n# Spec: x\n\n## Purpose\n做某事。\n`,
+		);
+		return collectSpecAssets(tmpRoot).find((s) => s.entry.includes(cap))?.kws;
+	};
+	it("inline 双引号 facet 词：成对引号剥离，同义记法 `|` 整词保留", () => {
+		expect(
+			writeSpec("cap-dq", 'keywords: ["tech:Vitest", "domain:测试框架", "domain:子代理|subagent"]'),
+		).toEqual(["tech:vitest", "domain:测试框架", "domain:子代理|subagent"]);
+	});
+	it("inline 单引号与无引号混排：同义解析", () => {
+		expect(writeSpec("cap-mix", "keywords: ['pitfall:crlf', tech:duckdb|duck]")).toEqual([
+			"pitfall:crlf",
+			"tech:duckdb|duck",
+		]);
+	});
+	it("block 列表式带引号：同样剥离", () => {
+		expect(writeSpec("cap-bq", 'keywords:\n  - "tech:foo"\n  - \'domain:bar\'')).toEqual(["tech:foo", "domain:bar"]);
+	});
+	it("不成对引号不剥离（原样保留为 legacy 词）", () => {
+		expect(writeSpec("cap-uq", 'keywords: [tech:ok, "tech:unpaired]')).toEqual(["tech:ok", '"tech:unpaired']);
+	});
+	it("引号剥离后进词表为 facet 词目（非带引号的 legacy 词）", () => {
+		const kws = writeSpec("cap-fq", 'keywords: ["tech:vitest", "domain:测试框架"]') ?? [];
+		expect(kwOf({ entry: "openspec/specs/cap-fq/spec.md", desc: "", kws })).toEqual(["tech-vitest", "domain-测试框架"]);
+	});
 	it("无 frontmatter / 空字段 → kws 缺省（走 capability 回退）", () => {
 		fs.mkdirSync(path.join(tmpRoot, "openspec", "specs", "cap-no"), { recursive: true });
 		fs.writeFileSync(

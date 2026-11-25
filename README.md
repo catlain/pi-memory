@@ -255,7 +255,7 @@ extensions/memory/
 词表关键词升级为受控 facet 词目（2026-11-25）：路由映射从字面联想收敛为类别语义，entity 前缀错配（`pi-memory` ≠ `pi-context-manager`）从源头止住。
 
 - **facet 五类**（封闭集）：`tech`（技术/工具/库）、`domain`（业务域/概念）、`entity`（具体对象，全等匹配）、`behavior`（行为/模式）、`pitfall`（坑/风险）
-- **词目双载体语法**：文件名 kw 段 `facet-主词` + `=` 同义（`tech-duckdb`、`domain-子代理=subagent`）；frontmatter `facet:主词` + `|` 同义（`tech:vitest|ts`）。同 facet 同义等价——任一形态命中即选中词目；跨 facet 记法非法
+- **词目双载体语法**：文件名 kw 段 `facet-主词` + `=` 同义（`tech-duckdb`、`domain-子代理=subagent`）；frontmatter `facet:主词` + `|` 同义（`["tech:vitest|ts"]`，数组项双引号形）。同 facet 同义等价——任一形态命中即选中词目；跨 facet 记法非法
 - **写入侧三态校验**（`memory_update`）：非法 facet 前缀 / kw 段含 `:`、`|`（文件名非法字符）→ **拒绝**落盘（返回五类合法值）；缺 facet 前缀 → **警告**放行（迁移期软着陆）；合法 → **通过**
 - **legacy 永久兼容**：存量无前缀词原样进词表参与路由，不炸、不强制迁移
 
