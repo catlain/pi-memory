@@ -3,7 +3,7 @@
     "l1_total": 62,
     "l1_pending": 44,
     "l2_total": 37,
-    "l2_pending": 33,
+    "l2_pending": 34,
     "generated_at": "2026-11-25",
     "note": "主会话逐文件判类（A5 语义决策）；facet 词 ≤5；rationale 记删词/并词"
   },
