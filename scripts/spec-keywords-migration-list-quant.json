@@ -1,0 +1,1182 @@
+{
+  "_doc": [
+    "Quant 仓 spec frontmatter keywords facet 化迁移清单（keyword-taxonomy 4.4c，用户裁决 2026-11-26 纳入本 change）。",
+    "键 = capability 名；值 = frontmatter 形词目数组（facet:主词|同义），由 scripts/spec-keywords-apply.mjs --root <Quant 仓根> --list <本文件> 写入 openspec/specs/<capability>/spec.md。",
+    "选取原则：①与全局 L1 记忆同概念复用同一 facet-主词（tech-duckdb / entity-openspec / entity-shepherd 等）；②Quant L2 记忆尚未 facet 化（多为裸词），故同概念把记忆侧裸词挂为同义——S2 选任一写法都能直接命中；",
+    "③tech/entity 用英文规范名，domain/behavior/pitfall 用中文主词并附原 keywords 英文标识符为同义（直接匹配兜底）；④跨 spec 共享主词仅限同域簇（归因族 / 多空对称 / opsx 工作流 / 因子缓存族），泛词（config / cache / gate / log / web / rust / pytest / git）不单独成词；",
+    "⑤4 个 TBD 空壳（cli-hang-watchdog / data-completeness-audit-sql / experiment-cache-integrity / pool-truncation-ban）不写 keywords，与 catlain 同口径。",
+    "逆向恢复：git checkout 对应 spec.md，或按 git 历史取回原 keywords 行。"
+  ],
+  "adr-index-retrieval": [
+    "domain:ADR检索|adr|index-retrieval|adr-index",
+    "domain:单决策单文件|single-decision-file",
+    "tech:front-matter|front-matter|frontmatter"
+  ],
+  "allocator-sensor-decoupling": [
+    "domain:分配器传感解耦|sensor-decoupling|传感解耦|allocator-sensor",
+    "tech:kelly",
+    "pitfall:绩效反馈环|feedback-loop|nav-feedback"
+  ],
+  "allocator-sensor-source": [
+    "domain:风险传感源|risk-sensor|传感源|allocator-sensor-source",
+    "pitfall:读取子账户nav|nav-feedback|子账户nav",
+    "entity:vol-target|vol-target|voltarget"
+  ],
+  "alpha-beta-alignment": [
+    "domain:alpha beta回归对齐|alpha-beta|rolling-regression|same-day-alignment",
+    "pitfall:收益序列错位|off-by-one",
+    "tech:滚动回归|rolling-regression|rolling regression|同日对齐|same-day-alignment"
+  ],
+  "analysis-cache-test-isolation": [
+    "pitfall:分析缓存污染测试|analysis-cache|test-isolation|analysis_cache",
+    "behavior:autouse重定向tmp|autouse-fixture|tmp-redirect",
+    "pitfall:测试污染生产分析缓存|production-cache|串写|tmp-redirect|analysis_cache|autouse"
+  ],
+  "analysis-config": [
+    "domain:因子分析配置|analysis-config|分析配置",
+    "entity:factor-list|factor-list|manifest",
+    "domain:回测分析配置|backtest|回测配置|analysis manifest|manifest|factor-analysis"
+  ],
+  "analysis-pool-dynamic-source": [
+    "domain:分析入口动态化|dynamic-source|analyze_factors|动态入口",
+    "domain:标的池|universe-pool|universe-pool-dynamic|池源声明",
+    "behavior:补测对账|reconcile|对账闸门|批载护栏|memory-guard|JSON瘦身"
+  ],
+  "arch-check-accuracy": [
+    "domain:架构检查|check-arch|check_arch|arch-check",
+    "pitfall:假阳性|false-positive|假阳性",
+    "domain:依赖分类|dependency-classification|import-resolution"
+  ],
+  "arch-check-incremental-judge": [
+    "domain:架构检查增量判定|incremental-judge|arch-incremental",
+    "behavior:判定面等于提交面|staged-files|commit-hook",
+    "entity:check-arch|check-arch|check_arch|checker|架构检查器"
+  ],
+  "arch-engine-toml-driven": [
+    "domain:架构检查引擎化|engine-refactor|arch-engine|toml驱动",
+    "behavior:声明式规则数据|declarative|toml|规则数据|单源",
+    "domain:检查器引擎化|engine-refactor|通用引擎|checker重构|Q4"
+  ],
+  "arch-rules-source-of-truth": [
+    "domain:架构规则真理源|arch-rules|arch_rules|架构规则",
+    "behavior:生成器单源|generator|single-source-of-truth",
+    "entity:arch-rules-toml|arch_rules.toml|arch-rules.toml|engine-rules|engine_rules.toml|规则文件"
+  ],
+  "arch-violation-ledger": [
+    "domain:架构违规台账|exemption-ledger|arch-violation|legacy-violation|违规台账",
+    "behavior:存量违规登记消化|registration|登记|消化|台账|legacy-violation",
+    "domain:豁免清单|exemption-ledger|豁免|白名单|whitelist|豁免台账"
+  ],
+  "attribution-timeseries": [
+    "domain:归因时间序列|attribution-timeseries|月度归因|归因月频",
+    "domain:归因|attribution",
+    "tech:echarts|echarts"
+  ],
+  "background-task-framework": [
+    "domain:后台任务协议|background-task|usetask|后台任务",
+    "behavior:进度文件轮询|progress-file|polling",
+    "behavior:任务回收|gc|garbage|回收|usetask|子进程|进度文件"
+  ],
+  "backtest-analysis-precompute": [
+    "domain:回测分析预计算|precompute|backtest-analysis-precompute|分析预计算",
+    "entity:analysis-result|analysis_result|analysis-result",
+    "pitfall:读路径现算性能|read-path|读路径|stale|过期|预计算|precompute"
+  ],
+  "backtest-analysis-service": [
+    "domain:回测分析服务|backtest-analysis|backtest_analysis|回测分析",
+    "behavior:内核层收敛|kernel-layer|cli-web-unify",
+    "domain:回测分析包|backtest_analysis|分析维度|20+维度|结构化输出|structured-output|维度注册"
+  ],
+  "backtest-batch-tool": [
+    "domain:批量回测工具|batch-backtest|backtest-batch-tool|批量回测",
+    "behavior:串行提交幂等|serial-submit|idempotent",
+    "behavior:错误透传|error-passthrough|错误透传|批量对比|多配置|multi-config"
+  ],
+  "backtest-compare-selection": [
+    "domain:回测对比选run|compare-basket|run-selection|backtest-compare",
+    "domain:多运行对比|compare|回测对比",
+    "tech:url状态|url-state|URL state|query state|basket|对比页"
+  ],
+  "backtest-engine": [
+    "domain:回测引擎|backtest-engine|backtest_engine|回测",
+    "domain:空头执行|short-execution|空头执行链路",
+    "domain:组合构建|portfolio-build|step4"
+  ],
+  "backtest-result-persistence": [
+    "domain:回测结果持久化|bt-run|backtest-result-persistence|回测落库",
+    "entity:backtest-store|backtest-store|BacktestStore",
+    "domain:日频json-blob|json-blob|日频blob|bt_run表|幂等|idempotent|大表"
+  ],
+  "backtest-robustness-check": [
+    "domain:dropout稳健性检验|dropout|robustness|稳健性",
+    "domain:影子nav|shadow-nav|影子净值|variants|变体|dropout变体",
+    "behavior:分布报告|distribution-report|分布|稳健性报告|抽样"
+  ],
+  "backtest-run-trigger": [
+    "domain:web触发回测|web-trigger|async-backtest|backtest-run-trigger",
+    "entity:run-id|run-id|run_id|任务状态|task-state",
+    "behavior:异步任务轮询|polling|轮询|异步|web触发"
+  ],
+  "backtest-test-suite": [
+    "domain:回测测试套件|test-suite|backtest-test-suite|回测测试",
+    "behavior:不依赖生产数据|no-prod-data",
+    "behavior:零失败基线|zero-failure|零失败|测试健康度|cli-web-consistency|CLI与Web一致"
+  ],
+  "backtest-to-live-promotion": [
+    "domain:回测转实盘|backtest-to-live|promotion|回测发布实盘",
+    "behavior:配置透传预填|config-passthrough|prefill",
+    "domain:建组合页|portfolio-create|建组合|发布实盘|deploy|组合创建页"
+  ],
+  "backtest-visualization": [
+    "domain:回测可视化|backtest-visualization|回测图表|回测展示",
+    "domain:决策质量月频输出|decision-quality|by_month",
+    "tech:echarts|echarts|ECharts|图表|by_month|可视化"
+  ],
+  "backtest-web-api": [
+    "domain:回测web接口|backtest-web-api|回测web|回测分析接口",
+    "domain:响应信封|response-envelope",
+    "entity:pydantic|pydantic"
+  ],
+  "batch-single-factor-backtest": [
+    "domain:批量单因子回测|batch-single-factor|batch-single-factors|单因子回测",
+    "behavior:增量落盘|incremental-save",
+    "tech:rust并行|rust-parallel|Rust并行|并行|csv-output|CSV输出|ic-sharpe"
+  ],
+  "benchmark-return-from-pctchg": [
+    "domain:基准收益口径|benchmark|基准收益",
+    "pitfall:不复权反推失真|pct-chg|pct_chg",
+    "domain:净值与基准|net-value|净值|基准|adjusted-return|复利"
+  ],
+  "check-tool-docs": [
+    "entity:check-tool-docs|check-tool-docs",
+    "domain:技能文档脚本一致性|skill-docs|script-consistency|技能文档一致性",
+    "behavior:跨平台校验|cross-platform|跨平台|argparse|rules-json|rules json"
+  ],
+  "close-nan-for-factors": [
+    "domain:close的nan版本统一|close-nan|single-version|NaN版close|close版本",
+    "pitfall:停牌日close口径|suspension|停牌|不复权|nan|NaN",
+    "domain:因子用close|for-factors|因子close|close-nan-for-factors"
+  ],
+  "config-field-documentation": [
+    "domain:配置字段文档|field-doc|config-field-documentation|字段文档",
+    "entity:fieldspec|fieldspec|FieldSpec",
+    "behavior:三段式文档|三段式|examples|示例|linkages|关联字段|frontend-render|前端渲染"
+  ],
+  "config-schema-export": [
+    "domain:配置schema导出|schema-export|config-schema|schema导出",
+    "behavior:只读视图导出|read-only-view|registry",
+    "behavior:只读视图|read-only-view|只读视图|registry|注册表|json"
+  ],
+  "config-transit-contract": [
+    "domain:配置透传契约|config-transit|配置透传",
+    "behavior:契约测试逐段断言|contract-test|segment-assertion",
+    "behavior:哨兵段校验|sentinel|哨兵|rust-factory|Rust工厂|透传链"
+  ],
+  "config-validation": [
+    "domain:策略配置校验|config-validation|配置校验",
+    "behavior:互斥与必填严格|mutual-exclusion|strictness|engine-factory",
+    "behavior:严格模式|strictness|严格|语义校验|semantic-check|engine-factory|引擎工厂"
+  ],
+  "configurable-factor-buckets": [
+    "domain:因子分桶配置|factor-buckets|bucket-mode|分桶",
+    "pitfall:分位计算性能|compute_monthly_quantiles|quantiles|decile",
+    "behavior:下游兼容|downstream-compat|下游兼容|decile|十分位|bucket-mode|桶模式"
+  ],
+  "confirm-auto": [
+    "domain:确认自动化|confirm-auto|一键确认|自动化确认",
+    "behavior:服务端构造载荷|server-constructed|reconciliation-baseline|对账基准",
+    "domain:对账基准|reconciliation-baseline|对账基准|reconciliation|对账|中枢协议"
+  ],
+  "confirm-data-readiness": [
+    "domain:确认前数据齐备|data-readiness|confirm-data-readiness|数据齐备检查",
+    "domain:交易日历推算|trade-cal|交易日历",
+    "domain:参考价与停牌证据|reference-price|参考价|suspension-evidence|停牌证据|data-readiness"
+  ],
+  "confirm-single-flow": [
+    "domain:实盘确认流程|confirm-flow|confirm-single-flow|确认流程",
+    "behavior:提交前预检|precheck|预检",
+    "behavior:资金闸门|fund-gate|资金闸门"
+  ],
+  "constituent-auto-sync": [
+    "domain:成分股自动同步|constituent|auto-sync|成分股快照|成分股",
+    "domain:月度成分快照|monthly-snapshot|月度快照|成分股快照|constituent|成分股",
+    "behavior:新鲜度自愈|freshness|新鲜度|self-healing|自愈|auto-sync|自动同步"
+  ],
+  "daily-bulk-ingest": [
+    "domain:按日批量入库|bulk-ingest|daily-bulk-ingest|批量入库",
+    "behavior:全市场整日拉取|per-day-full-market|tushare-quota",
+    "behavior:断点续传|resume|续传|断点|upsert|幂等|quota|配额|tushare"
+  ],
+  "daily-gap-rebalance": [
+    "domain:非调仓日欠配|gap-tracking|non-rebalance-day|daily-gap-rebalance|欠配",
+    "entity:adaptive-topn|adaptive-topn|adaptive_topn",
+    "domain:无交易带|no-trade-band|no-trade band|欠配收缩|shrink|收缩|non-rebalance-day|gap"
+  ],
+  "daily-live-pipeline": [
+    "domain:实盘每日流水线|live-pipeline|daily-live-pipeline|每日流水线",
+    "domain:晚间信号生成流水线|evening|晚间|盘后流水线|盘前提醒|morning-remind|每日实盘",
+    "behavior:流水线fail-fast幂等|fail-fast|idempotent|幂等|不静默跳步|流水线"
+  ],
+  "data-completeness-monitor": [
+    "domain:数据完整性监控|completeness|data-completeness|完整性监控|补数清单",
+    "domain:quote_daily完整性|quote-daily|quote_daily|完整性|completeness|monitor|监控",
+    "behavior:可交易性先验|tradability-prior|可交易性|repair-list|修复清单|decoupled|解耦"
+  ],
+  "data-management-web": [
+    "domain:数据管理页|data-web|data-management-web|数据管理",
+    "domain:数据管理顶层域|data-web|/data|顶层域|数据管理页",
+    "behavior:手动同步单实例|manual-sync|手动同步|single-instance|单实例|snapshot|快照|子进程"
+  ],
+  "data-pipeline": [
+    "domain:公司行为数据|corp-action|corp_action|公司行为",
+    "domain:复权因子|adjust-factor|复权",
+    "behavior:固定基准|fixed-base|固定基准|reconciliation|对账|dividend|分红"
+  ],
+  "data-prep-and-factor-cache": [
+    "domain:因子读取契约|read-factors|data-prep-and-factor-cache",
+    "domain:因子缓存|factor-cache|因子缓存读取",
+    "behavior:流式批量读取|streaming|流式|long-to-wide|长转宽|perf-budget|性能预算"
+  ],
+  "data-prep-asset-dedup": [
+    "domain:数据准备资产恒等|asset-list|identity|data-prep-asset-dedup",
+    "tech:prepare-rust-data|prepare-rust-data|prepare_rust_data",
+    "behavior:资产清单透传|passthrough|透传|恒等|dedup|去重|assets"
+  ],
+  "data-quality-contract": [
+    "domain:数据质量契约|data-quality|数据质量",
+    "domain:nan语义|nan-semantics|NaN语义|缺失类型",
+    "domain:可交易掩码|tradable-mask|可交易掩码|missing-types|缺失类型|quote-daily|quote_daily"
+  ],
+  "data-reader-store-injection": [
+    "domain:store注入|store-injection|store 注入",
+    "pitfall:硬编码生产库连接|no-hardcoded-connection|硬编码连接",
+    "domain:交易日历读取|trading-calendar|交易日历|交易日历读取|test-isolation|测试隔离"
+  ],
+  "data-sync-registry": [
+    "domain:同步注册体系|sync-registry|table-sync-spec|TableSyncSpec|同步注册",
+    "domain:游离表收编|rogue-table|reconciliation-guard|游离表|对账守卫|dual-framework|双框架",
+    "behavior:表同步声明式|table-sync|sync-spec|声明式|注册表"
+  ],
+  "datastore-connection-lifecycle": [
+    "domain:datastore连接生命周期|connection-lifecycle|datastore-connection|连接生命周期",
+    "entity:datastore|datastore|DataStore",
+    "behavior:ro-rw分治|ro-rw|读写分治|只读连接|写连接|release_all|test-isolation|单例退役"
+  ],
+  "date-type-contract": [
+    "domain:日期类型单轨|date-type|date-single-track|日期类型",
+    "domain:日期列DATE单轨|date-type|DATE|日期列|DATE类型",
+    "behavior:ddl模板与静态扫描|ddl-template|static-scan|DDL模板|静态扫描|migration|迁移"
+  ],
+  "db-conn-gate-routing": [
+    "domain:连接gate路由|gate-routing|db-conn-gate|连接路由",
+    "pitfall:预热落旧库|旧表|connection-factory",
+    "tech:ducklake|ducklake|DuckLake"
+  ],
+  "db-connection-observability": [
+    "domain:数据库连接可观测性|connection-observability|db-connection-observability|连接日志|DataStore连接",
+    "domain:连接阶段日志|phase-logging|phase|阶段日志|establish|close",
+    "behavior:结构化日志|structured-log|structured|结构化"
+  ],
+  "db-dead-space-management": [
+    "domain:duckdb死空间|dead-space|死空间|db-dead-space",
+    "behavior:copy重建回收|copy-rebuild|COPY FROM DATABASE|文件重建",
+    "tech:ducklake|ducklake|DuckLake"
+  ],
+  "db-io-unification": [
+    "domain:数据库读写入口统一|io-unification|db-io-unification|读写入口",
+    "behavior:写方走写工厂|write-factory|写工厂|write-lock-unification",
+    "domain:写锁治理|lock|写锁|裸连接拦截"
+  ],
+  "dead-code-removal-discipline": [
+    "behavior:死代码删除纪律|dead-code|死代码",
+    "behavior:零引用可达性复核|reachability|可达性",
+    "domain:误导性命名|honest-naming|单一实现|honest-naming"
+  ],
+  "decision-quality-attribution": [
+    "domain:决策质量归因|decision-quality|决策质量|口径③",
+    "domain:买入日归属|buy-date-attribution|buy-date|买入日",
+    "domain:归因|attribution"
+  ],
+  "decouple-fund-data-layer": [
+    "domain:基金数据层解耦|fund-layer|decouple-fund-data|基金层",
+    "pitfall:quote_daily双写|quote-daily-write-ownership|sync_data|行情双写",
+    "domain:基金层数据|fund-data|fund|基金数据|hub-decouple|解耦|sync_data"
+  ],
+  "decoupled-risk-cadence": [
+    "domain:风险层自治周期|risk-cadence|decoupled-risk-cadence|自治周期",
+    "domain:堆叠分配器|stacked|stacked-allocator|堆叠分配",
+    "behavior:非对称响应与换手阻尼|asymmetric-response|turnover-damping|turnover-damping"
+  ],
+  "delisted-position-close": [
+    "domain:退市持仓强平|delisted|forced-close|退市强平|停牌强平",
+    "pitfall:持仓数单调萎缩|持仓萎缩|dysmooth|满仓100萎缩到1",
+    "domain:多空对称|short-long-symmetry|多空对称"
+  ],
+  "deploy-consistency-gate": [
+    "domain:发布一致性门禁|deploy-gate|deploy-consistency|部署一致性|发布门禁",
+    "pitfall:仅换baseline重发|baseline-snapshot|静默落旧口径|build_deploy_payload",
+    "behavior:服务器落库前复验|server-recheck|write_phase2|复验"
+  ],
+  "deploy-data-readiness-gate": [
+    "domain:发布数据就绪预检|data-readiness|deploy-data-readiness|四闸之四|发布前预检",
+    "domain:数据依赖data_keys|data-keys|data_keys|播种窗",
+    "domain:发布四闸|four-gates|四闸|闸门|deploy-gate|precheck|audit"
+  ],
+  "disclosure-calendar": [
+    "domain:财报披露日历|disclosure-calendar|disclosure_date|披露日历",
+    "domain:披露差集增量|disclosure-date|fina-indicator|披露差集|事件驱动增量",
+    "domain:事件驱动增量|event-driven|事件驱动|incremental|增量|fina_indicator"
+  ],
+  "dispatch-precheck-cli": [
+    "domain:派单任务文档制|dispatch|派单|dispatch-precheck|派单检查清单",
+    "behavior:接单走码校验|accept-code|sha1-fingerprint|接走码",
+    "domain:hotfix档|hotfix|热修"
+  ],
+  "ducklake-storage": [
+    "domain:ducklake存储层|ducklake|ducklake-storage|DuckLake|catalog小库",
+    "tech:duckdb|duckdb|DuckDB",
+    "domain:存储迁移|attach|单文件迁移|DATA_PATH|upsert等价"
+  ],
+  "duplicate-quote-code-dedup": [
+    "pitfall:同一行情挂两个代码|duplicate-code|duplicate-quote|重复行情代码|302132",
+    "domain:成分股映射合并|constituent-mapping|quote-daily|重复建仓|重复计算信号",
+    "behavior:合并前逐日核验|逐日核验|merge|合并|校验|constituent-mapping|重复代码"
+  ],
+  "engine-lot-affordability": [
+    "domain:整手可负担性|lot-affordability|whole-lot|整手约束|rerun",
+    "pitfall:预算不足一手静默跳过|掉票|shares-floor|掉票",
+    "behavior:sizer重跑收敛|sizer-rerun|iteration-convergence"
+  ],
+  "entry-script-log-level-cli": [
+    "domain:log-level入口参数|log-level|日志级别参数|--log-level",
+    "behavior:横切项不进策略配置|cross-cutting|rust-gate|横切操作项",
+    "behavior:参数不进策略配置|cli-param|CLI参数|入口参数|策略配置外"
+  ],
+  "entry-script-logging": [
+    "domain:入口脚本日志初始化|entry-script|setup-logger|入口脚本|入口日志",
+    "pitfall:未调setup_logger|log-bridge|delegation-shim|日志桥接失效",
+    "domain:rust日志桥接|log-bridge|日志桥|Rust桥接|delegation-shim|loguru"
+  ],
+  "environment-manifest": [
+    "domain:环境清单|env-manifest|environment-manifest|quant-env|QUANT_ENV",
+    "behavior:环境差异单源|single-diff-source|deploy/envs|单差异源",
+    "domain:staging环境还原|staging-restore|staging|还原|toml|QUANT_ENV"
+  ],
+  "error-branch-logging": [
+    "behavior:错误分支结构化日志|error-branch|错误分支|INV-36",
+    "behavior:循环内日志聚合|aggregation|聚合|context-vars|严重性级别",
+    "tech:contextvars|context-vars|contextvar|上下文变量|severity|聚合"
+  ],
+  "execution-event-collection": [
+    "domain:执行摩擦事件|execution-events|执行摩擦|execution_events|摩擦归因",
+    "domain:涨跌停与止损失败事件|limit-blocked|涨跌停阻断|stoploss-failed|止损失败",
+    "behavior:执行事件落盘|execution-events|执行事件|json|落盘|取证|diagnosis"
+  ],
+  "exit-constraint-mask": [
+    "domain:退出约束掩码|exit-mask|exit_constraint|退出约束",
+    "domain:换手率死区|turnover-filter|min_weight_change|apply_turnover_filter|死区",
+    "domain:强制清仓|forced-clear|admission-mask"
+  ],
+  "exit-rebalance-merge": [
+    "domain:退出与调仓合并|exit-merge|exit-rebalance-merge|同决策日|same-decision-day",
+    "behavior:冲突不操作|conflict-noop|pending-order|冲突noop",
+    "domain:多策略同日|multi-strategy|多策略|same-decision-day|同决策日|冲突不操作|ExitRule"
+  ],
+  "exposure-attribution": [
+    "domain:暴露归因|exposure-attribution|暴露归因|行业超配|行业低配",
+    "domain:归因|attribution",
+    "tech:brinson|brinson|Brinson|style-decile|风格十分位"
+  ],
+  "factor-analysis-cache-reader": [
+    "domain:分析缓存读取器|cache-reader|factor-analysis-cache-reader|缓存读取",
+    "behavior:只读消费预热产物|warmup-subprocess|预热子进程|pool-manifest|read-only",
+    "pitfall:判定逻辑消失|verdict|rust-factor-calc-judgment-split"
+  ],
+  "factor-analysis-pipeline": [
+    "domain:因子分析入口|factor-analysis|factor-analysis-pipeline|analyze_factors|因子分析",
+    "domain:ic口径|open-t-plus-1|IC计算|open t加1|因子排序",
+    "domain:方向与判定|direction|方向|verdict|判定|因子方向"
+  ],
+  "factor-attribution": [
+    "domain:因子级组合归因|factor-attribution|因子归因|factor_contrib",
+    "domain:归因|attribution",
+    "domain:反事实交叉验证|counterfactual|cross-check|factor-return|反事实"
+  ],
+  "factor-cache-date-range": [
+    "domain:因子缓存日期范围|factor-cache|date-range|日期范围|缓存范围",
+    "behavior:写入口upsert幂等|upsert-idempotent|meta-union|全量重算|full-recompute",
+    "behavior:全量重算与meta并集|full-recompute|全量重算|meta-union|meta并集|factor-cache|因子缓存"
+  ],
+  "factor-cache-registry": [
+    "domain:因子缓存登记|factor-cache-registry|registry-fallback|per-group-register|缓存登记|因子缓存",
+    "domain:孤儿因子清理|orphan-cleanup|孤儿清理|spec-hash|pyo3旧接口",
+    "pitfall:登记回退|registry-fallback|登记回退|回退|fallback|per-group-register"
+  ],
+  "factor-cache-write": [
+    "domain:因子缓存写入契约|factor-cache-write|factor-write|因子写入|缓存写入",
+    "behavior:零行守卫|zero-row-guard|stale-routing|inf-nan|coverage-register|源指纹失效",
+    "domain:覆盖登记|coverage-register|覆盖登记|inf-nan|Inf|NaN|stale-routing|过期路由"
+  ],
+  "factor-complementarity-screen": [
+    "domain:因子互补性筛选|complementarity|find_complementary|互补|互补性",
+    "domain:段三配对研究|段三|配对研究|correlation-matrix|slim-json",
+    "behavior:fail-loud|fail-loud|失败大声|slim-json|瘦身|精简输出"
+  ],
+  "factor-coverage-meta": [
+    "domain:因子覆盖记录|factor-coverage|覆盖记录|factor_coverage|asset-set",
+    "domain:源指纹失效|src-fingerprint|源指纹|last-date|tombstone-state",
+    "behavior:只读覆盖元数据|read-only|只读|asset-set|资产集|last-date|最新日期"
+  ],
+  "factor-effectiveness-gate": [
+    "domain:因子有效性关卡|effectiveness-gate|有效性判定|因子有效性|因子gate",
+    "domain:因子判定verdict|verdict|hit-rate|ic-t-stat|direction-label",
+    "domain:方向标签|direction-label|方向标签|hit-rate|命中率|ic-t-stat|t统计|Gate|关卡"
+  ],
+  "factor-formula-purity": [
+    "domain:因子公式票内纯度|formula-purity|票内可算|per-asset|INV-119",
+    "behavior:禁截面语义|cross-section-ban|截面语义|purge|safe-div",
+    "behavior:safe-div与purge|safe-div|safe_div|安全除法|purge|清除|INV-119|safe"
+  ],
+  "factor-injection-acceptance": [
+    "domain:因子注入验收|injection-acceptance|因子注入|注入验收|七步|seven-step",
+    "domain:loo|loo|LOO|留一法|留一",
+    "domain:注入台账|ledger|注入台账|dropout"
+  ],
+  "factor-injection-precheck": [
+    "domain:因子注入预检|injection-precheck|注入预检|shadow-loo|影子LOO|影子loo",
+    "behavior:基准指纹核验|baseline-fingerprint|拿错run|基准指纹|freeze-export",
+    "domain:多维验收|多维验收|综合分|双维度|多维验收"
+  ],
+  "factor-micro-dissection": [
+    "domain:因子微观剖析|micro-dissection|微观剖析|隔夜日内|隔夜段",
+    "pitfall:因子窗口滞后失效|overnight-intraday|因子滞后|隔夜日内背离|factor-rank",
+    "domain:因子时序剖析|time-series|时序|factor-rank|因子排名|diagnosis|诊断"
+  ],
+  "factor-neut-operator": [
+    "domain:因子中性化算子|neutralization-operator|resid_beta|resid_industry|中性化",
+    "domain:因子定义变体|variant-spec|neut_values|变体|full_name后缀",
+    "behavior:全名解析|full-name|全名|解析|resid-industry|resid_beta|中性化假语义"
+  ],
+  "factor-rolling-nan-handling": [
+    "pitfall:rolling函数nan处理|rolling-nan|rolling-nan-handling|NaN输入|rolling",
+    "tech:rust因子引擎|rust-builtins|quant_factor|rust rolling|时序统计函数",
+    "domain:数值稳定性|numeric-stability|数值稳定性|unit-test|单元测试|rust-builtins"
+  ],
+  "factor-roster": [
+    "domain:因子名册|factor-roster|factor_names|因子名册|因子清单|名册",
+    "behavior:实有等于登记|write-hook|write_factors|登记钩子|distinct-retire",
+    "behavior:退休与实名分离|distinct-retire|distinct|retire|退休|实名|gate|因子名册"
+  ],
+  "factor-store-modularity": [
+    "domain:factor_store模块化|factor-store|modularity|factor_store|FactorStore",
+    "pitfall:ddl双源|ddl-single-source|no-pk|无主键|orphan-governance",
+    "domain:因子存储模块化|factor-store|factor_store|FactorStore|模块化|modularity"
+  ],
+  "factor-system": [
+    "domain:因子系统数据层|factor-system|因子系统|数据层契约",
+    "domain:缓存失效判定|invalidation|src-fingerprint|spec_hash|失效判定|adjust_base",
+    "domain:中性化算子接入|neutralization-operator|中性化算子|算子接入|factor-system|因子系统"
+  ],
+  "factor-tombstone": [
+    "domain:因子墓碑|tombstone|墓碑|factor-tombstone|墓碑机制",
+    "pitfall:重算税|recompute-tax|all-nan|全nan重算|重算税",
+    "pitfall:告警疲劳|tail-audit|重复告警|purge-cli"
+  ],
+  "fail-fast-data-read": [
+    "behavior:数据读取快速失败|fail-fast|fail-fast-data-read|快速失败|fail fast",
+    "pitfall:吞基础设施异常返回空|no-swallow|try-except吞异常|空值语义|empty-semantics",
+    "behavior:空值语义显式|empty-semantics|空值语义|空结果|infra-exception|基础设施异常"
+  ],
+  "fail-fast-strict-inputs": [
+    "behavior:严格输入快速失败|fail-fast|fail-fast-strict|严格输入|strict-inputs",
+    "pitfall:空入参假阳性|validator|空入参|数据齐全假阳性",
+    "pitfall:裸pyarray跨ffi|ffi-panic|PyArray|enum-parse|shape-check"
+  ],
+  "fina-long-format": [
+    "domain:fina_indicator长格式|fina-indicator|long-format|长格式|财务指标",
+    "domain:披露日对齐|disclosure-align|merge_asof|披露日对齐|nan-keep",
+    "behavior:nan保留|nan-keep|NaN保留|保留nan|长表|long|财务指标长表"
+  ],
+  "flow-sequence-diagram": [
+    "domain:流程时序图|sequence-diagram|gen_seq_diagram|时序图|flow_id",
+    "tech:mermaid|mermaid",
+    "domain:层序异常检测|layer-suspicion|层序|layer"
+  ],
+  "frontend-typecheck-gate": [
+    "domain:前端类型检查门禁|frontend-typecheck|typecheck|前端门禁|类型检查",
+    "tech:typescript|typescript|TypeScript|tsc|vue-tsc",
+    "behavior:门禁强制非习惯|workspace-test|gate强制|hooks|强制规则|skip-frontend"
+  ],
+  "futures-data": [
+    "domain:股指期货数据|futures-data|cffex|CFFEX|股指期货|期货数据",
+    "domain:主力合约映射|main-contract|主力映射|third-friday|到期日|合约规格",
+    "domain:合约规格单源|spec-single-source|合约规格|single-source|单源|third-friday|第三个周五"
+  ],
+  "futures-engine": [
+    "domain:期货进统一回测引擎|futures-engine|futures-hedge-engine|期货回测|股指期货对冲|futures-hedge",
+    "domain:assetclass分流|asset-class|AssetClass|多资产|hedge|对冲",
+    "domain:期货保证金账本|margin-ledger|symbol-spec|SymbolSpec|margin|保证金"
+  ],
+  "gate-env-coupling": [
+    "domain:gate测试数据就绪语义|gate-env-coupling|gate-test|环境性缺失|恒红堵门禁",
+    "behavior:缺数据跳过带原因|skip-with-reason|带原因跳过|full-assert|INV-69",
+    "behavior:全量断言不降级|full-assert|全量断言|不降级|环境性缺失|env-coupling|flaky"
+  ],
+  "gate-mock-integrity": [
+    "pitfall:gate自测mock漏项|gate-mock-integrity|mock-integrity|gate自测试|假红",
+    "behavior:stage注册表单点真源|stage-registry|factory-fixture|stage注册表|单点真源",
+    "pitfall:自测与真实stage漂移|drift|漂移|stage-registry|factory-fixture|mock|自测"
+  ],
+  "gate-resource-preflight-wiring": [
+    "domain:gate资源预检接线|resource-preflight|preflight_gate_resources|资源预检|probe_gate_environment",
+    "domain:内存自动适配|memory-auto-fit|workers|worker数|system-exit",
+    "behavior:system-exit接线|system-exit|system exit|接线|wiring|preflight"
+  ],
+  "gil-safe-py-bridge": [
+    "pitfall:gil死锁|gil|deadlock|GIL|死锁|pyo3-log",
+    "behavior:allow-threads判定|allow-threads|rayon|py桥|GIL释放",
+    "domain:pyo3桥|pyo3|PyO3|py桥|python桥|allow-threads|allow_threads|maturin"
+  ],
+  "golive-test-seed-mock": [
+    "pitfall:golive测试spawn真实子进程|golive-test|seed-subprocess|测试漂移|spawn|mock",
+    "domain:golive测试种子mock|seed-mock|种子mock|golive|上线测试|drift",
+    "pitfall:播种写入真实库|seed_live_factor_cache|播种|seed|实盘因子缓存"
+  ],
+  "grid-trading-subaccount": [
+    "domain:网格做T子账户|grid-trading|网格|做T|subaccount|子账户",
+    "domain:滚动锚点|rolling-anchor|paired-orders|配对挂单|买入滚动锤",
+    "domain:配额与T加1|quota|t-plus-1|持仓上限|批次级"
+  ],
+  "guard-cross-session-collision-protection": [
+    "domain:跨会话冲突防护|cross-session|跨会话|collision-protection|多会话|pathspec",
+    "pitfall:adr编号撞车|adr-numbering|ADR编号冲突",
+    "domain:deletion归属|deletion-ownership|staged-leftover|暂存区残留|暂存区隔离"
+  ],
+  "ic-substrate": [
+    "domain:ic底座|ic-substrate|IC底座|日频重叠IC|hac-stats|HAC",
+    "behavior:ic双视图只读|dual-view|read-only|杜绝IC双管线|双视图",
+    "domain:日频重叠IC|daily-overlap|日频IC|重叠IC|IC|因子方法论|hac|factor_ic_daily"
+  ],
+  "independent-long-short-allocation": [
+    "pitfall:空头max_risky死字段|short-allocation|max_risky|死字段|dead-field|空头仓位被忽略",
+    "domain:多空独立分配器|independent-allocator|short.allocation|空头分配|独立分配",
+    "behavior:多空独立配额|max-risky|max_risky|配额|independent|独立|short allocation"
+  ],
+  "index-constituent-data": [
+    "domain:指数成分股历史|constituent-history|index_constituent_history|成分股历史|point-in-time",
+    "behavior:parquet双轨消除|parquet-retire|lazy-backfill|parquet退役|双轨",
+    "tech:duckdb|duckdb|DuckDB|成分股表|point-in-time"
+  ],
+  "kelly-sizer-edge-source": [
+    "domain:kelly的edge来源|kelly|edge-source|edge_source|kelly sizer",
+    "pitfall:edge公式误用|sigma-square|floor-excess|factor-score|edge公式",
+    "domain:因子分数作edge|factor-score|因子分数|edge|kelly sizer|凯利"
+  ],
+  "layering-decision-sedimentation": [
+    "domain:分层决策沉淀|decision-sedimentation|决策沉淀|分层决策|design-note",
+    "domain:adr|adr|ADR|架构决策记录|invariants",
+    "entity:openspec|openspec|opsx|archive-skill|归档技能"
+  ],
+  "leg-weight-cap": [
+    "domain:单标的权重上限|weight-cap|weight_cap|leg级约束|权重上限",
+    "behavior:迭代钳制再分配|iterative-clamp|redistribute|clamp|floor-contract",
+    "behavior:下限契约|floor-contract|floor|下限|钳制|clamp|leg|换手cap"
+  ],
+  "live-backtest-baseline": [
+    "domain:实盘回测基准展示|live-baseline|live-backtest-baseline|回测基准|回测基准tab",
+    "behavior:建组合自动跑回测|auto-backtest|run-id|parallel-display|并列对照",
+    "behavior:并行展示|parallel-display|并行展示|回测基准tab|auto-backtest|自动回测|baseline"
+  ],
+  "live-baseline-sync": [
+    "domain:冻结配置导出研究基准|baseline-export|live-baseline-sync|基准导出|冻结配置导出",
+    "domain:结构特异纪律|structure-specific|实盘本尊重跑|结构特异",
+    "domain:实盘本尊重跑|local-backtest|本地回测|实盘本尊|冻结|frozen|baseline-export"
+  ],
+  "live-config-rolling": [
+    "domain:实盘配置滚动|config-rolling|live-config-rolling|滚动配置|end_date滚动",
+    "behavior:身份稳定不漂移|identity-stable|drift-detection|portfolio_hash|config_hash",
+    "domain:数据窗口滚动|data-window|数据窗口|end-date|end_date|滚动|config-rolling|漂移守卫"
+  ],
+  "live-confirm": [
+    "domain:实盘确认链路|live-confirm|confirm|实盘确认|确认链路",
+    "domain:决策执行分离|decision-execution-split|只复用决策段|决策执行分离|不下单",
+    "behavior:资金校准|fund-calibration|资金校准|NAV口径|nav"
+  ],
+  "live-db-cold-start": [
+    "domain:实盘库冷启动|cold-start|live-db-cold-start|冷启动|checkpoint传输",
+    "behavior:行数级校验|row-count-verify|整库传输|服务器自持增量|server-incremental",
+    "behavior:整库传输后校验|row-count-verify|行数校验|checkpoint-transfer|checkpoint传输|server-incremental|服务器增量"
+  ],
+  "live-db-schema": [
+    "domain:实盘库schema|live-schema|live-db-schema|live表族|live_*表",
+    "domain:portfolio_hash|portfolio-hash|portfolio_hash|md5|组合哈希|config-snapshot",
+    "domain:多日待办|multi-day-pending|多日待办|config-snapshot|配置快照|live表族"
+  ],
+  "live-factor-cache-seeding": [
+    "domain:实盘因子缓存播种|live-seeding|seeding-window|live-factor-cache-seeding|实盘预热",
+    "domain:回看缓冲|lookback-buffer|增量播种|保真验收|fidelity-acceptance",
+    "behavior:保真验收|fidelity-acceptance|保真|验收|lookback-buffer|回看缓冲|增量播种|播种窗口|薄M"
+  ],
+  "live-generate-gates": [
+    "domain:实盘信号生成闸门|generate-gate|live-generate-gates|generate前校验|生成闸门",
+    "behavior:不新鲜则拒绝|freshness|refuse|coverage-crosscheck|数据新鲜度",
+    "domain:覆盖交叉核对|coverage-crosscheck|覆盖交叉核对|coverage|覆盖|refuse|拒绝|generate主链"
+  ],
+  "live-inprocess-write": [
+    "domain:实盘写路径进程内化|inprocess-write|live-write-batch|进程内写|子进程税",
+    "behavior:写锁语义豁免|lock-semantics-exempt|_live_write_lock|subprocess-tax|写批次",
+    "domain:子进程税|subprocess-tax|子进程税|子进程开销|live-write-batch|写批|进程内写"
+  ],
+  "live-instance-resolution": [
+    "domain:实盘实例解析|live-instance|live-instance-resolution|实例注册|按名解析",
+    "domain:portfolio_hash|portfolio-hash|portfolio_hash|derive-at-birth|出生时派生",
+    "domain:账本锚|ledger-anchor|账本锚|resolve-by-name|按名解析|registration-system|注册体系"
+  ],
+  "live-pending-notify": [
+    "domain:实盘待办推送渲染|pending-notify|pending-notify|实盘推送|调仓日推送",
+    "behavior:按行动分组|action-grouping|买入持有调出卖出|weight-zero-fold|零权重折叠",
+    "domain:驾驶舱入口|cockpit-entry|驾驶舱|cockpit|pending|待办|推送渲染|pending累积"
+  ],
+  "live-portfolio-create": [
+    "domain:从组合开实盘|go-live|开实盘|live-portfolio-create|go live",
+    "entity:live-run|live-run|live_run|实盘实例",
+    "domain:选定基准回测与配置快照|config-snapshot|配置快照|选定baseline|baseline回测|remote-deploy"
+  ],
+  "live-portfolio-manager": [
+    "pitfall:一键确认漏持仓|actual-construction|live-portfolio-manager|客户端预填|ref_shares",
+    "behavior:服务端构造完整快照|server-side|full-snapshot|完整快照|服务端构造",
+    "domain:ref_shares与预填|ref_shares|预填|prefill|confirm-semantics|确认语义|一键确认"
+  ],
+  "live-portfolio-reporting": [
+    "domain:实盘报表回算|live-report|live-portfolio-reporting|nav_history回算|实盘报表",
+    "domain:实盘成交表|live-trade|live_trade|单一真相源|可对账|reconcile",
+    "behavior:回算nav_history|nav-rebuild|nav_history|回算|净值回算|reconcile|对账"
+  ],
+  "live-portfolio-state": [
+    "domain:实盘账本与状态|live-state|live-portfolio-state|实盘账本|账本状态",
+    "domain:三阶段生命周期|three-stage-lifecycle|三阶段|生命周期|live_run",
+    "domain:hash身份|hash-identity|portfolio-hash|账本身份|portfolio_hash"
+  ],
+  "live-remote-client": [
+    "domain:远程实盘客户端|remote-client|live-remote-client|远程客户端|只读视图",
+    "domain:实盘api地址|api-base|runtime-config|API base|运行时可配置",
+    "behavior:view-only|view-only|只读视图|只看|远程只读|runtime-config"
+  ],
+  "live-short-ledger": [
+    "domain:实盘空头账本|short-ledger|short_margin|空头账本|融券利息",
+    "domain:空头受限科目|margin-subject|borrow-interest|每日计提|injection-fidelity",
+    "domain:注入保真|injection-fidelity|注入保真|空头注入|borrow-interest|融券利息|每日计提"
+  ],
+  "live-signal-generation": [
+    "domain:实盘信号生成|signal-generation|live-signal-generation|实盘信号|信号生成",
+    "behavior:复用回测引擎决策段|pipeline-reuse|step4-step5|决策执行分离|pipeline.rs",
+    "domain:真实现金注入|real-cash|pending-order|t-plus-1|真实现金"
+  ],
+  "live-signal-notification": [
+    "domain:实盘信号通知|live-signal-notification|notification-channel|飞书推送|信号通知",
+    "entity:feishu-bot|feishu-bot|飞书bot|飞书机器人",
+    "domain:三级渲染|three-level-render|alert|fallback|告警"
+  ],
+  "live-snapshot-hash-consistency": [
+    "pitfall:快照hash双源|snapshot-hash|snapshot_hash|双源写|overview 500",
+    "behavior:同源写|same-source-write|legacy-migration|e2e-gate|单一来源写",
+    "behavior:e2e门禁|e2e-gate|e2e|端到端门禁|legacy-migration|旧数据迁移|同源写"
+  ],
+  "live-web-api": [
+    "domain:实盘web接口|live-web-api|live.前端|实盘web|live-service|live api",
+    "behavior:写操作两步|two-step|write-serialization|写串行化|get-endpoints",
+    "domain:get端点|get-endpoints|GET端点|读接口|live-service|实盘服务"
+  ],
+  "live-web-ux-flow": [
+    "domain:实盘web操作流|ux-flow|live-web-ux-flow|实盘前端|操作流|驾驶舱",
+    "behavior:展示与操作分离|display-operate-split|write-refresh|top-nav|navigation",
+    "behavior:写后刷新|write-refresh|写后刷新|top-nav|顶部导航|navigation|导航"
+  ],
+  "live-write-serialization": [
+    "domain:实盘写串行化|write-serialization|live-write-serialization|写串行化|filelock",
+    "behavior:文件锁跨进程|filelock|dual-connection|report-stages|双连接|subprocess",
+    "behavior:报告阶段|report-stages|报告阶段|report|阶段|filelock|文件锁"
+  ],
+  "logging-init-guard": [
+    "domain:日志初始化守卫|logging-init|logging-init-guard|setup-logger|日志初始化",
+    "pitfall:回退loguru默认handler|file-sink|日志不落盘|Rust桥接未装载|控制台冗长",
+    "behavior:check-arch静态lint|check-arch-lint|warning级lint|静态lint"
+  ],
+  "long-short-config-symmetry": [
+    "domain:多空配置对称|long-short-symmetry|config-symmetry|多空对称|ADR-018",
+    "domain:safe_asset字段|safe-asset|min-trade-amount|配置链路|safe_asset",
+    "pitfall:min_trade_amount不对称|min-trade-amount|min_trade_amount|不对称|对称性检查|safe-asset"
+  ],
+  "margin-behavior-factors": [
+    "domain:两融行为因子|margin-factors|margin_momentum|融资动量|两融因子",
+    "domain:融资拥挤度|crowding|margin_crowding|short_momentum|融券卖空压力|short-pressure",
+    "domain:注入闭环|injection-loop|注入闭环|注入|short-pressure|卖空压力"
+  ],
+  "margin-data-sync": [
+    "domain:两融明细同步|margin-detail|margin-data-sync|两融明细|融资余额|融资偿还",
+    "domain:indicator_daily长格式|indicator-daily|indicator_daily|长格式共享表|write_indicators",
+    "behavior:不建池|no-pool|不建池|pool|批量同步|batch-sync|indicator_daily"
+  ],
+  "margin-seed-export": [
+    "domain:播种窗子集导出|seed-export|margin-seed-export|播种导出|播种回填",
+    "behavior:导出scp链路|scp|INSERT|本地导出|read_only不改本地库",
+    "behavior:只读导出|read-only|只读|scp|INSERT|导出|播种窗|播种灌入"
+  ],
+  "margin-target-data": [
+    "domain:融资融券标的名单|margin-target|margin-target-data|两融标的|可融券过滤|shortable-filter",
+    "domain:point-in-time名单掩码|point-in-time-mask|forward-fill|区间投影|名单掩码|staleness-alert",
+    "domain:名单陈旧告警|staleness-alert|陈旧告警|staleness|陈旧|forward-fill|前向填充|PIT"
+  ],
+  "memory-guard-four-defaults": [
+    "domain:内存护栏四件套|memory-guard|memory-guard-four-defaults|内存护栏|四件套|批载护栏",
+    "pitfall:批载内存溢出|OOM|内存溢出|oom|25-30GB|容量假设击穿",
+    "behavior:池下推分批加载|pool-pushdown|batch-load|no-accumulation|分批加载|不累积"
+  ],
+  "migration-baseline-safety": [
+    "domain:迁移基准合法性|migration-baseline|migration-baseline-safety|迁移基准|快照迁移",
+    "behavior:不猜哲学|no-guess|不猜|manual-adjudication|人工裁决|semantic-validity",
+    "behavior:端到端验证|e2e|端到端|semantic-validity|语义合法性|manual-adjudication"
+  ],
+  "ml-gpu-training": [
+    "tech:xgboost-cuda|xgboost|XGBoost|CUDA|xgboost-cuda",
+    "domain:ml训练gpu基建|ml-training|ml-gpu-training|GPU训练|gpu-smoke|ML",
+    "behavior:lgbm回退|lgbm-fallback|LGBM|sampling-seeds|多seed集成"
+  ],
+  "monorepo-test-collection": [
+    "domain:monorepo测试收集|monorepo|import-mode|importlib|test collection|收集契约",
+    "pitfall:测试名冲突|name-collision|同名测试|conftest",
+    "domain:单一pytest根|pytest根|uv run pytest|多子项目|quant-base|quant-fund|quant-strategy"
+  ],
+  "ms-dropout-shadow": [
+    "domain:多策略dropout影子|ms-dropout|portfolio-shadow|组合级dropout|slot-invalid|多策略 dropout",
+    "domain:组合级鲁棒性判定|robustness|鲁棒性|市场子集缺失|组合对比判定",
+    "domain:slot失效模拟|slot-invalid|slot失效|缺失模拟|ms-dropout|多策略"
+  ],
+  "ms-shadow-wiring": [
+    "domain:多策略影子回测透传|ms-shadow|shadow-transit|bt_shadow|影子透传|多策略影子",
+    "pitfall:白名单丢弃影子键|whitelist-drop|bt-shadow|slot|白名单丢弃|影子断供",
+    "domain:single_factor与loo_factor透传|single_factor|loo_factor|影子产出|save链|落库|消费端"
+  ],
+  "multi-strategy-parallel": [
+    "domain:多策略并行|multi-strategy|multi_strategy|多策略|slot账本|slot-ledger|slot|能力平权",
+    "domain:cash分账|cash-split|ADR-363|分账|master聚合|master-aggregate|cash科目",
+    "behavior:业绩预测器禁入|predictor-ban|INV-98|预测器|parity|vol_parity|键集护栏"
+  ],
+  "nav-valuation-price-consistency": [
+    "domain:nav估值取价|nav-valuation|估值取价|get_nav_at_prices|free_nav|NAV估值",
+    "domain:有效价格|effective-price|effective_price|last-known-price|last_known_price",
+    "domain:停牌日估值|停牌|last-known|panic|逻辑错误暴露|execution-mode-a"
+  ],
+  "no-silent-default": [
+    "behavior:禁静默默认|no-silent-default|静默回退|静默默认|no silent default",
+    "pitfall:成对参数断裂|paired-param-check|raw双价|只传close漏open|成对约束",
+    "behavior:fail-loudly|fail-loudly|fail-loud|大声失败"
+  ],
+  "null-handling-evaluation": [
+    "domain:null处理评估|null-handling|NULL处理|dropna决策|dropna-decision|macro_indicator",
+    "behavior:使用方确认与下游副作用验证|consumer-confirm|downstream-side-effect|使用方确认|下游副作用",
+    "domain:macro_indicator与factor_data|macro_indicator|factor_data|NULL处理|dropna"
+  ],
+  "null-preservation": [
+    "behavior:保留源空值|null-preservation|NULL保留|空值保留|null-preservation",
+    "domain:空值两态|state-a-b|状态A|状态B|源空值与未取|distinct-missing",
+    "domain:indicator_daily与fina_indicator|indicator_daily|fina_indicator|财务指标|个股日频|NULL"
+  ],
+  "ops-repair-tooling": [
+    "domain:运维修复工具|ops-repair|upgrade_live_baseline|运维修复|ops-repair-tooling",
+    "domain:三表受控升级|upgrade-baseline|three-table-sync|三表同步|升级基准|bt_run",
+    "behavior:dry-run与审计留痕|dry-run|audit-trail|演练|审计留痕"
+  ],
+  "opsx-prompt-skill-source-of-truth": [
+    "domain:opsx提示词单源|opsx-prompt|skill-single-source|opsx-propose|提示词单源",
+    "entity:openspec|openspec|opsx|OpenSpec skill",
+    "domain:schema产出全套工件|schema-artifacts|adr-index|applyRequires|全部artifact"
+  ],
+  "opsx-worktree-lifecycle": [
+    "domain:opsx的worktree生命周期|worktree-lifecycle|opsx-worktree-lifecycle|worktree入口|生命周期约定",
+    "domain:合流门禁|merge-gate|合流|apply-entry",
+    "domain:接手协议|handover-protocol|接手|交接协议",
+    "entity:openspec|openspec|opsx"
+  ],
+  "parallel-test-gate": [
+    "domain:门禁并行化|parallel-gate|parallel-test-gate|gate并行|xdist并行",
+    "behavior:datastore守卫与环境隔离|datastore-guard|环境隔离|per-test|serial-marker|串行标记",
+    "pitfall:并行互撞假失败|互撞|假失败|DuckDB锁冲突|cargo target争抢|flaky"
+  ],
+  "parquet-cache-migration": [
+    "domain:parquet迁duckdb|parquet-migration|parquet-cache-migration|parquet迁移|parquet退役|duckdb-only",
+    "behavior:缓存层ensure语义|ensure-semantics|查表未命中API|UPSERT|ensure|one-time-seed",
+    "behavior:check-arch禁parquet|check-arch-ban|禁parquet缓存|check_arch"
+  ],
+  "placebo-shadow-type": [
+    "domain:安慰剂影子回测|placebo-shadow|placebo|安慰剂|假因子注入|fake-factor",
+    "behavior:引擎内并行跑批|engine-parallel|并行开销|distribution-stats|分布统计|影子第四型",
+    "domain:影子四型|shadow-type|影子类型|第四型|single_factor|loo_factor|dropout"
+  ],
+  "pool-mask-purity": [
+    "behavior:池掩码层纯度|pool-mask|池掩码|purity|纯度",
+    "behavior:池内禁因子计算|no-factor-calc|static-list|config-key|因子计算留signals层",
+    "domain:池源声明|来源声明|source|静态名单|static-list|掩码运算|mask"
+  ],
+  "portfolio-definition": [
+    "domain:组合定义|portfolio-definition|组合定义|冻结配置|frozen-config",
+    "domain:strategy_hash身份|strategy-hash|strategy_hash|定义查询|definition-query|组合身份",
+    "domain:delete-cascade与live解耦|delete-cascade|live解耦|实盘解耦|回测|定义与实盘"
+  ],
+  "portfolio-lifecycle": [
+    "domain:组合生命周期|portfolio-lifecycle|组合生命周期|删除组合|组合删除",
+    "behavior:级联删除全部回测|cascade-delete|级联删除|一起清理|完整删除",
+    "pitfall:挂着实盘不可删|live-protection|账本保护|running-task-guard|实盘保护"
+  ],
+  "portfolio-lifecycle-state": [
+    "domain:实盘实例生命周期状态|lifecycle-state|portfolio-lifecycle-state|两态|live_run状态|awaiting-generate",
+    "domain:实盘门禁|live-gate|generate前置|实盘门禁|derived-label|衍生状态标签",
+    "domain:live_run两态|live_run|awaiting-generate|awaiting|live态|两态"
+  ],
+  "portfolio-remote-deploy": [
+    "domain:组合远程发布|remote-deploy|portfolio-remote-deploy|发布流|组合发布|发布为实盘|live部署|发布",
+    "domain:载荷三块|payload-three-blocks|载荷|组合定义回测基准live_run参数|three-blocks",
+    "behavior:两段式幂等落库|two-phase-idempotent|两段式|幂等落库|capital-prefill|资金预填"
+  ],
+  "portfolio-volatility": [
+    "domain:组合波动率|portfolio-vol|portfolio volatility|组合波动率|vol",
+    "domain:直接法|direct-method|weighted-returns|加权收益|annualize|年化",
+    "domain:quant-math|quant-math|quant_math|数学库"
+  ],
+  "position-exit-on-universe-drift": [
+    "pitfall:僵尸仓|zombie-position|僵尸仓|僵尸持仓|退市股挂账",
+    "domain:持仓离开选股池强平|universe-drift|exit-mask|constituent-eligibility|离开合法集合|退指数",
+    "pitfall:st与退市退指数|ST|退市|退指数|合法集合|holdings_history|持仓数"
+  ],
+  "precommit-ann-trend": [
+    "domain:ANN注解趋势观测|ann-trend|ANN注解|ann-trend|注解缺失",
+    "behavior:季度复盘|quarterly-review|statistics-archive|jsonl存档|季度复盘|非门禁",
+    "behavior:观测非门禁|观测|非门禁|gate收尾统计|趋势|trend"
+  ],
+  "precommit-code-quality-gates": [
+    "domain:precommit代码质量门禁|precommit|bugbear|ccn-ratchet|pre-commit|代码质量门禁",
+    "domain:圈复杂度棘轮|ccn-ratchet|CCN|圈复杂度|棘轮|exemption-ledger|staged-scope",
+    "behavior:判定面等于提交面|staged-scope|提交面|判定面|pathspec|逐文件"
+  ],
+  "precommit-docstring-gate": [
+    "domain:docstring门禁|precommit|docstring|文档字符串|docstring门禁",
+    "behavior:只查新增代码|new-code-only|ast-diff|AST diff|存量不追溯|precommit",
+    "behavior:def与class新增强制|def|class|新增函数|强制|AST定位"
+  ],
+  "precommit-mypy-gate": [
+    "domain:mypy增量门禁|precommit|mypy|mypy门禁|类型错误门禁",
+    "behavior:baseline棘轮|baseline-ratchet|error-attribution|错误归属|基线棘轮|incremental|precommit",
+    "behavior:新错误拦存量豁免|新错误|存量豁免|修复后删条目|单调收紧|mypy"
+  ],
+  "precommit-takeover": [
+    "domain:precommit接管|precommit-takeover|wrapper|零stash|zero-stash|pre-commit接管",
+    "behavior:提交短锁|commit-short-lock|短锁|commit short lock",
+    "pitfall:stash往返覆盖他方文件|staged_files_only|patch恢复窗口|他方文件丢失|no-side-effect"
+  ],
+  "pytest-live-db-guard": [
+    "pitfall:测试写实盘库|pytest-guard|live-db|live.duckdb|实盘库写入|INV-69",
+    "behavior:默认零写fail-fast|zero-write|fail-fast|只读声明|read-only-declare|QUANT_DATA_DIR",
+    "behavior:per-test隔离|per-test|隔离|QUANT_DATA_DIR|tmp|实盘账本库"
+  ],
+  "pytest-parallelization": [
+    "domain:pytest并行化|pytest-xdist|pytest-parallelization|xdist|并行pytest",
+    "behavior:per-test数据目录隔离|per-test-tmp|QUANT_DATA_DIR|tmp化隔离|数据隔离",
+    "pitfall:时序敏感测试|timing-sensitive-ban|串行回退|serial-fallback|时序敏感"
+  ],
+  "rebalance-execution-filter": [
+    "domain:调仓执行过滤|execution-filter|rebalance-execution-filter|min_trade_amount|执行过滤链",
+    "behavior:退出指令豁免过滤|exit-exemption|清仓豁免|build-layer-split|分层原则|execute层",
+    "domain:最小交易金额|min_trade_amount|最小交易金额|金额维度|小调整过滤|execute层"
+  ],
+  "release-render-verification": [
+    "domain:发布渲染验证|release-verification|render-defense|发布验证|cockpit空白",
+    "pitfall:前后端契约漂移|enum-contract-test|skip-frontend|多形态枚举|zero_shares_reason|dist未跟随|前端契约",
+    "domain:枚举契约测试|enum-contract-test|枚举|契约测试|枚举形态"
+  ],
+  "remote-deployment": [
+    "domain:远程部署|remote-deployment|远程部署|服务器部署|服务器生产环境",
+    "tech:systemd|systemd|systemd调度|服务常驻|web-daemon",
+    "domain:升级流程与环境自检|upgrade-flow|git pull|服务重启|env-selfcheck|环境自检|生产真身唯一"
+  ],
+  "risk-decomposition": [
+    "domain:风险分解|risk-decomposition|风险分解|边际风险贡献|marginal-risk|风险贡献",
+    "domain:quant-math|quant-math|quant_math|数学库",
+    "tech:ledoit-wolf|ledoit-wolf|Ledoit-Wolf|收缩估计|rolling-cov|滚动协方差"
+  ],
+  "risk-gate-allocator": [
+    "domain:风险门分配器|risk-gate|risk-gate-allocator|RiskGate|传感阈值缩放",
+    "domain:传感源配置|sensor-config|sensor|传感源|回撤传感|波动率传感",
+    "behavior:栈成员连乘|stack-multiply|ADR-362|连乘|vol-target-compat|VolTarget兼容"
+  ],
+  "risk-parity-sizing": [
+    "domain:风险平价|risk-parity|RiskParity|ERC|风险平价|等风险贡献",
+    "pitfall:逆波动率近似误差|inv-vol|1除sigma|两两相关假设|近似ERC",
+    "domain:协方差迭代求解|covariance|iterative-solver|迭代求解|协方差"
+  ],
+  "ro-attach-passthrough": [
+    "domain:只读通道写窗口可用|ro-attach|ro_query|写窗口|WAL切换|直连通道",
+    "pitfall:撞catalog锁|catalog锁|catalog lock|持锁连接拒绝|IOException",
+    "domain:并发矩阵|concurrency-matrix|write-window|wal|并发"
+  ],
+  "ro-query-helper": [
+    "domain:ro_query助手|ro-query|ro_query|ro-query-helper|只读运维查询",
+    "pitfall:裸连生产duckdb被拒|lock-aware|IOException|Windows文件锁|只读连接零重试|锁协调",
+    "behavior:持锁方诊断|holder-diagnosis|retry|持锁诊断|重试|cache-dir"
+  ],
+  "run-list-grouping": [
+    "domain:回测列表按组合分组|run-list|run-list-grouping|组合分组|run分组|grouping",
+    "pitfall:孤儿run混排|portfolio-group|孤儿run|display-layer|孤儿run事故",
+    "behavior:删除入口不变|删除入口|不变|展示层能力|可读性"
+  ],
+  "runtime-layer-trace": [
+    "domain:运行时层间追踪|runtime-trace|runtime-layer-trace|flow_id|层间递进|flow-id",
+    "tech:contextvar|contextvar|patcher|layer-field|layer字段",
+    "domain:一次run同flow_id|一次run|全日志同id|layer-field|层字段|component"
+  ],
+  "rust-crate-layer-checker": [
+    "domain:rust crate分层检查|rust-crate|layer-check|crate分层|rust-crate-layer-checker",
+    "tech:json-schema|json-schema|数据源命令|data-source-command",
+    "domain:无损单源条件|无损单源|Q4 prototype|prototype|json规则"
+  ],
+  "score-threshold-silent-block-guard": [
+    "pitfall:min_score静默全拦|silent-block|negative-factor|min-score|min_composite_score|负值域因子",
+    "domain:inv-118双防线|config-warn|engine-warn|配置时防线|运行时防线|双防线",
+    "pitfall:组合层掩盖|组合层掩盖|掩盖|0笔不报错|INV-118|静默全拦"
+  ],
+  "shadow-expr-ast-extractor": [
+    "domain:影子表达式拆解|shadow-expr|shadow-expr-ast-extractor|combine_expression|影子表达式",
+    "tech:peg解析|peg-parse|parse_formula|PEG|AST|ast-extractor|线性项",
+    "pitfall:手写扫描器漂移|手写扫描器|语义漂移|非线性拒绝|merge_pair_config"
+  ],
+  "shared-helpers-dedupe": [
+    "behavior:共享工具函数单源|shared-helpers|single-implementation|共享工具|去重|引用不复制",
+    "domain:tushare-token初始化|token-init|tushare token|时间戳格式|timestamp|日期规范化|市场检测",
+    "pitfall:复制漂移|复制|多份实现|六族|六类函数|no-copy"
+  ],
+  "shepherd-git-guards": [
+    "domain:shepherd-git守卫|shepherd-guard|shepherd-git-guards|git守卫|shepherd git|git-commands",
+    "domain:破坏类git命令拦截|destructive-radius|checkout清场|reset --hard|stash全局|全量add|破坏半径",
+    "behavior:block-steer-notify|block-steer-notify|block|steer|notify|三级动作",
+    "entity:shepherd|shepherd"
+  ],
+  "short-close-on-tplus1-retry": [
+    "pitfall:空头平仓失败累积|short-close|execute_short_order|空头平仓|平仓失效|空头持仓累积|重试双执行",
+    "domain:t加1重试|t-plus-1|T加1|重试|untradable-exclusion|不可交易剔除",
+    "behavior:禁止重复调用|no-double-call|delisted-settle|退市结算|不重复调用"
+  ],
+  "short-mask-symmetry": [
+    "domain:空头掩码对称|short-mask|short-mask-symmetry|空头端对称|空头选股",
+    "domain:多空对称|short-long-symmetry|多空对称|多空对称性|symmetry",
+    "domain:绝对动量保护|绝对动量|质量门槛|select-bottom-n|选底N|constituent-mask"
+  ],
+  "signal-pipeline": [
+    "domain:信号管线|signal-pipeline|信号管线|signal pipeline|sizer输入同源",
+    "domain:sizer输入指标同源|sizer-input-same-source|同源契约|manifest-hash|coverage-symmetry|shadow-loo",
+    "domain:decisiononly预计算|decisiononly|DecisionOnly|预计算路径|live信号管线"
+  ],
+  "sizer-allocator-config-compliance": [
+    "domain:sizer配置消费合规|config-compliance|sizer-allocator-config-compliance|配置合规|去unwrap_or",
+    "pitfall:voltarget绩效崩塌|vol-target|VolTarget|Sharpe崩塌|参数合理性",
+    "behavior:缺失报错不兜底|no-unwrap-or|missing-error|缺失报错|param-log|创建打印参数"
+  ],
+  "sizer-allocator-smoke-matrix": [
+    "domain:sizer-allocator冒烟矩阵|smoke-matrix|sizer-allocator-smoke-matrix|冒烟矩阵|sizer allocator",
+    "behavior:回归安全网|regression-net|回归网|基建健全性|异常静默失败|merge-kelly|long-short-config",
+    "behavior:绩效对比汇总表|绩效对比|汇总表|全组合|遍历"
+  ],
+  "sizer-param-strict-config": [
+    "domain:sizer参数严格配置|strict-config|sizer-param-strict-config|严格配置|sizer_factory",
+    "behavior:禁止unwrap_or兜底|unwrap_or|静默兜底|no unwrap_or|禁止兜底",
+    "domain:默认值在FieldSpec注册表|fieldspec-default|FieldSpec|权威默认值|required-register"
+  ],
+  "sizer-weight-floor": [
+    "domain:零波动标的权重兜底|weight-floor|sizer-weight-floor|weight_floor|σ等于0|sigma-zero",
+    "pitfall:停牌常数价零方差|suspended-stock|ffill常数价|收益全0|零方差|方差为0",
+    "behavior:可行性检查|feasibility-check|no-default|可行性|无默认值"
+  ],
+  "skill-docs": [
+    "domain:技能文档架构约定|skill-docs|SKILL.md|技能文档|技能文档一致性",
+    "domain:配置驱动的因子分析|config-driven|独立预热|warmup-separation|预热与回测分离|db-query-convention",
+    "pitfall:引导使用已淘汰调用方式|已淘汰|过时文档|调用方式|误导"
+  ],
+  "specs-loader-hardening": [
+    "domain:因子spec加载硬化|specs-loader|specs-loader-hardening|factor_specs|加载硬化|因子spec单源|spec_hash",
+    "behavior:引用校验fail-fast|fail-fast|requires-check|requires依赖|启动时存在性校验|前移到import时",
+    "domain:retired可观测|retired-observability|retired键|退役键|可观测"
+  ],
+  "src-fingerprint-two-state": [
+    "domain:源指纹两态判定|src-fingerprint|two-state|src-fingerprint-two-state|源数据指纹|两态区分",
+    "pitfall:新增行误判为改值|new-vs-changed|256因子批量full_recalc|full_recalc|纯新增|季报迟发|假stale|票级hash",
+    "domain:v2快照|v2-snapshot|v1兼容|平滑迁移|memo-share|routing|同锚memo"
+  ],
+  "stacked-allocation": [
+    "domain:堆叠分配器|stacked-allocation|stacked-allocation|allocator-list|堆叠|多风险控制层",
+    "behavior:按序应用可组合|compositional|按序应用|可组合|action-ledger|动作台账",
+    "domain:替代单allocator单选|allocator-type|allocator_type|单选|stacked-risk-allocator|stacked"
+  ],
+  "stk-limit-data": [
+    "domain:涨跌停价数据|stk-limit|up_limit|down_limit|涨跌停价|stk_limit",
+    "domain:事件因子数据|event-factor-data|事件因子|公共数据键|fail-loud|completeness-audit",
+    "behavior:正规军数据形态|正规军|DDL归属|schema治理|Fetcher|sync体系"
+  ],
+  "stock-moneyflow-data": [
+    "domain:个股资金流数据|moneyflow|stock_moneyflow|资金流|moneyflow数据",
+    "domain:历史深度补全|deep-backfill|深度补全|2010|补全|density-check|hk-holding-delete",
+    "behavior:密度检查|density-check|密度|sync-schedule|调度清单|受维护事实表"
+  ],
+  "stock-suspension-data": [
+    "domain:停复牌数据|suspension|suspend-daily|stock-suspension-data|停牌|停复牌|suspend表",
+    "pitfall:停牌表覆盖率不全|coverage-check|覆盖率|633只|50.8%|覆盖不全",
+    "domain:point-in-time|point-in-time|时点|full-market|全市场"
+  ],
+  "strategies-package-structure": [
+    "domain:strategies包结构|package-structure|strategies-package-structure|包结构|subpackage|子包化",
+    "behavior:主入口单职责|single-responsibility|单职责|pipeline-params|参数最小化",
+    "domain:主入口单职责|主入口|single-responsibility|入口脚本|pipeline参数"
+  ],
+  "strategy-backtest-ashare": [
+    "domain:A股多因子回测数据准备|ashare-backtest|strategy-backtest-ashare|run_multi_factor_ashare|A股回测|多因子回测",
+    "behavior:回测全程read_only|read-only|只读回测|manifest-trust|信任manifest",
+    "domain:A股数据准备契约|run_multi_factor_ashare|数据准备|read_only|manifest|ashare"
+  ],
+  "strategy-config": [
+    "domain:策略配置生成|strategy-config|策略配置|generate_config|_presets|preset模板",
+    "domain:回测窗口确定|window-determination|universe.end_date|start_date|日期范围检测|窗口",
+    "domain:配置校验层|validation-layers|FieldSpec|fieldspec|校验层|explicit-fields|显式字段"
+  ],
+  "strategy-correlation-screen": [
+    "domain:策略收益相关性筛选|strategy-correlation|rolling-rho|ρ_series|策略相关|收益流互补",
+    "domain:段三配对研究|pairing-research|配对研究|段三|complementary-screen|perf-filter",
+    "domain:因子合并与策略合并|因子合并|策略合并|merge|正交证据|IC互补"
+  ],
+  "structured-log-component": [
+    "domain:日志component结构化|log-component|structured-log-component|loguru-extra|extra component|组件归属",
+    "tech:loguru|loguru|loguru extra|patcher|rust-target|module-map|模块映射",
+    "pitfall:message手写前缀|手写前缀|message前缀|前缀归属|patcher"
+  ],
+  "subsystem-coverage-traceability": [
+    "domain:子系统覆盖可追溯|subsystem-traceability|design-note-split|子系统追溯|design note拆分|范围膨胀",
+    "domain:七节式design-note|seven-section|七节|evolution-footprint|演进足迹|设计文档七节",
+    "pitfall:design-note与代码脱节|脱节|不可信|职责膨胀|五个簇|design note"
+  ],
+  "sync-exit-code-integrity": [
+    "pitfall:同步退出码恒零|exit-code|coverage-guard|sanity-gate|退出码|nightly假绿",
+    "behavior:退出码真实反映gate|no-false-green|收尾完整性断言|不假绿|exit-code-integrity",
+    "domain:coverage-guard与sanity-gate|coverage_guard|sanity_gate|收尾gate|stats无消费方|假绿"
+  ],
+  "sync-gap-visibility": [
+    "domain:同步缺口可见性|sync-gap|sync-gap-visibility|同步缺口|中间洞|数据洞",
+    "domain:增量起点单一真相源|incremental-start|single-truth|增量起点|MAX加1|三处同构实现",
+    "behavior:披露新鲜度探针|freshness-probe|mid-hole-audit|新鲜度|回看对账"
+  ],
+  "t-anchored-factor-weighting": [
+    "domain:t-anchored因子权重|t-anchored|t_anchored_lw|动态因子权重|锚定调仓日",
+    "behavior:消除前视|no-lookahead|前视|ic-samples|日频IC样本|rebalance-anchor",
+    "domain:评估期与持仓期对齐|评估期|持仓期|对齐|rolling_lw|旧方案退役"
+  ],
+  "tdd-and-observability-workflow": [
+    "domain:测试设计与日志设计先行|tdd|test-design|log-design|TDD|测试设计|日志埋点设计",
+    "behavior:红色锚点|红色锚点|埋点清单|seven-stages|quality-gate|质量门禁闭环",
+    "domain:进入实现前完成|实现前|apply之前|tasks|红色锚点先行"
+  ],
+  "test-gate": [
+    "domain:test-gate门禁|test-gate|test_gate|testgate|测试门禁|三段式",
+    "behavior:凭证原子写|credential-atomic|evidence-chain|test-gate-state|凭证|证据链|INV-74",
+    "domain:cargo-workspace段|cargo|workspace|cargo段|frontend typecheck|三段|pytest段|凭证覆盖面"
+  ],
+  "test-gate-mutex": [
+    "domain:gate互斥锁|gate-mutex|test-gate-mutex|互斥锁|gate mutex|gate锁",
+    "behavior:默认快速失败显式等待|fast-fail|explicit-wait|快速失败|显式等待|crash-release|byte-lock",
+    "domain:字节锁|byte-lock|字节锁|OS级|跨进程|互斥"
+  ],
+  "tombstone-lifecycle": [
+    "domain:墓碑状态机|tombstone|tombstone-lifecycle|墓碑生命周期|state-machine|状态机",
+    "pitfall:purge后卡死|purge-recovery|卡死|无出边|full-state-query|不可查",
+    "behavior:全状态可查|full-state-query|全状态查询|可查|预热重算|审计白名单"
+  ],
+  "torch-cu-env-pinning": [
+    "pitfall:torch静默解析回cpu版|torch|cuda-index|silent-cpu|CPU版torch|GPU利用率15%",
+    "behavior:uv-pin固化解析来源|uv-pin|uv pin|CUDA构建|torch-cu-env-pinning|cu128",
+    "domain:uv多索引解析|uv多索引|多索引|index|解析来源|根venv"
+  ],
+  "trade-calendar-single-source": [
+    "domain:交易日历单源|trade-calendar|trade-calendar-single-source|交易日历|交易日历表",
+    "pitfall:代码内嵌日历|no-embedded|内嵌日历|多源并存|alignment-drift|口径漂移",
+    "domain:假期与特殊交易日|假期|特殊交易日|节假日|trade_cal|交易日历表"
+  ],
+  "tranche-deployment": [
+    "domain:分批错相部署|tranche|tranche-deployment|分批部署|错相|相位子组合",
+    "domain:调仓相位运气|timing-luck|相位运气|相位方差87%|n-equal-one|N份等分|live-exclusive",
+    "behavior:全口径聚合|聚合|aggregate|单run内|N份|实盘专属|份交错流|多相位"
+  ],
+  "unified-backtest-entry": [
+    "domain:统一回测入口|unified-entry|unified-backtest-entry|run_from_numpy|run_batch_from_numpy|回测入口",
+    "behavior:两段式编排|two-segment|段1共享上下文|段2单次执行|两段式|batch-parity",
+    "domain:批量回测|batch-parity|shared-precompute|批量|预计算共享|single-python-entry"
+  ],
+  "unified-data-entry": [
+    "domain:统一数据入口|unified-data-entry|prepare-rust-data|prepare_rust_data|数据入口",
+    "domain:幸存者偏差|survivorship-selection-layer|幸存者偏差|survivorship|幸存者",
+    "domain:口径单源化|last-known-price|holdings-snapshot|无行情识别|close处理|单源化"
+  ],
+  "unified-log-level-control": [
+    "domain:日志级别单入口|log-level|unified-log-level-control|setup_logger|日志级别|单入口",
+    "domain:rust日志闸门|rust-gate|set_rust_log_level|max_log_level|pyo3-bridge|PyO3|no-rust-log-env",
+    "behavior:无rust日志环境变量|no-rust-log-env|RUST_LOG|Rust日志环境变量|禁用|single-entry"
+  ],
+  "unified-web-backend": [
+    "domain:统一web后端|web-backend|unified-web-backend|聚合后端|FastAPI入口|web后端",
+    "domain:profile挂载|profile-mount|WEB_PROFILE|路由挂载|router-split|路由拆分|capability-boundary",
+    "tech:fastapi|fastapi|FastAPI|聚合FastAPI|单入口"
+  ],
+  "unified-web-frontend": [
+    "domain:统一web前端|web-frontend|unified-web-frontend|单Vue app|前端组件复用|web前端",
+    "domain:schema驱动表单|schema-driven-form|config-schema.json|ConfigEditor|schema驱动",
+    "tech:vue|vue|Vue|ChartWrapper|chart-wrapper|MetricCard"
+  ],
+  "unify-data-sync": [
+    "domain:统一数据同步|data-sync|unify-data-sync|数据同步|asset_type|asset-type",
+    "domain:sync_pool单一真理源|sync-pool|sync_pool|sync pool|池驱动",
+    "domain:披露驱动fina同步|disclosure-driven-fina|披露驱动|bulk-first|按日批量优先"
+  ],
+  "universe-asof-lookup": [
+    "domain:成分股asof查找|asof-lookup|searchsorted|snapshot-map|asof|按日期取快照",
+    "behavior:向量化预计算|vectorized|groupby预构建|一次groupby|vectorized",
+    "behavior:消除逐日期全表过滤|逐日期|全表布尔过滤|searchsorted|预构建|perf|asof对称化"
+  ],
+  "vectorized-data-transforms": [
+    "behavior:数据变换向量化|vectorized|vectorized-data-transforms|向量化|melt|itertuples|no-iterrows|禁iterrows",
+    "behavior:金样本锁定一致|golden-sample|金样本|逐位一致|golden-sample",
+    "domain:同步修复分析热路径|热路径|同步路径|修复路径|分析加载|perf-vectorize"
+  ],
+  "vultr-server-hygiene": [
+    "domain:服务器资源治理|server-hygiene|vultr-server-hygiene|服务器卫生|Vultr|vultr|生产机",
+    "behavior:日志保留上限与死容器清理|log-retention|日志保留|dead-container|死容器|resource-baseline|资源基线",
+    "behavior:部署前置|前置|remote-deployment|磁盘|内存|资源"
+  ],
+  "warmup-factor-cache": [
+    "domain:因子预热|warmup|precompute-factors|precompute_factors|预热|因子缓存预热|warmup-factor-cache|prewarm-anchor",
+    "behavior:预热独立写库与manifest|read-only-consumer|write DB|只读消费方|独立预热|timeout-graceful|超时优雅|warmup-manifest|预热链路",
+    "domain:因子覆盖|factor-coverage|覆盖|预热超时"
+  ],
+  "wayfinding-planning": [
+    "domain:wayfinding规划|wayfinding|wayfinding-planning|地图规划|渐进规划|map-structure",
+    "domain:chart命令|chart-command|chart|开地图|sweep-fold|sweep|fold|收敛",
+    "behavior:规划不实施|no-implementation|不实施|只规划"
+  ],
+  "web-profile-capabilities": [
+    "domain:web-profile能力裁剪|web-profile|WEB_PROFILE|capabilities-endpoint|profile单值|运行时profile",
+    "behavior:一份dist多环境|one-dist|conditional-mount|一份dist|条件挂载|按部署环境裁剪",
+    "domain:服务器只见实盘|服务器|live profile|实盘功能|full profile|本地全量|web-profile"
+  ],
+  "window-attribution": [
+    "domain:时间窗口归因|window-attribution|时间窗口归因|口径①|window attribution",
+    "domain:归因|attribution",
+    "domain:双边账本与闭合校验|dual-sided-ledger|market-value-change|closure-check|市值变化|闭合校验"
+  ],
+  "worktree-project-infra": [
+    "domain:worktree项目基建|worktree-infra|worktree-project-infra|worktree基建|post-create-hook|子worktree|zenobius",
+    "domain:uv缓存硬链接与共享target|uv-cache-link|shared-target|uv缓存|UV_CACHE_DIR|cargo target|D盘缓存",
+    "behavior:移除前未合流检测|pre-remove-guard|未合流|onBeforeRemove|移除防护"
+  ]
+}
