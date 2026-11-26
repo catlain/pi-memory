@@ -83,7 +83,7 @@ export function parseTopics(raw: string): string[] | null {
 	return out.length ? out.slice(0, 5) : null;
 }
 
-/** 纯倒排匹配：按词目 forms（主词+同义）建索引，查询词命中任一形态即选中该资产（S1 自由文本领域名恰为同义形态也天然覆盖）；无自创兜底，desc 不参与匹配 */
+/** 资产匹配：对资产清单线性扫描（逐资产 wordEntriesOf 展开同义 forms 后 some/includes 判定；入口对词 trim/小写化、长度 ≥2 过滤）；输入为 S2 词表映射输出（judgeBatch 返回值，经 parseKeywords 归一的词数组），S1 领域名不直接进入匹配；同义 forms 任一命中即选中该资产（按 entry 去重）；无自创兜底，desc 不参与匹配 */
 export function matchAssets(keywords: string[], assets: KnowledgeAsset[]): KnowledgeAsset[] {
 	const kws = keywords.map((k) => k.trim().toLowerCase()).filter((k) => k.length >= 2);
 	const hits: KnowledgeAsset[] = [];
