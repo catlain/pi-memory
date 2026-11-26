@@ -9,6 +9,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
 	buildFileName,
 	parseFileName,
+	parseKwSegments,
 	scanMemoryDir,
 } from "../lib/memory-parser";
 
@@ -66,6 +67,34 @@ describe("parseFileName", () => {
 		const result = parseFileName("编码规范--git,格式,安全.md");
 		expect(result.topic).toBe("编码规范");
 		expect(result.keywords).toEqual(["git", "格式", "安全"]);
+	});
+});
+
+// ── parseKwSegments ───────────────────────────────────────
+
+describe("parseKwSegments", () => {
+	it("解析规范名 topic--kw1,kw2.md", () => {
+		expect(parseKwSegments("test--a,b,c.md")).toEqual(["a", "b", "c"]);
+	});
+
+	it("无 -- 时返回空数组", () => {
+		expect(parseKwSegments("topic.md")).toEqual([]);
+	});
+
+	it("空 kw 段 topic--.md 返回空数组", () => {
+		expect(parseKwSegments("topic--.md")).toEqual([]);
+	});
+
+	it("多 -- 畸形输入锁定 split[1] 语义（与 parseFileName 的 indexOf 全保真分歧）", () => {
+		expect(parseKwSegments("topic--a--b.md")).toEqual(["a"]);
+	});
+
+	it("中文文件名", () => {
+		expect(parseKwSegments("编码规范--git,格式.md")).toEqual(["git", "格式"]);
+	});
+
+	it("返回原始段：不 trim、不小写化（规范化链留在调用方）", () => {
+		expect(parseKwSegments("t--  A , b.md")).toEqual(["  A ", " b"]);
 	});
 });
 

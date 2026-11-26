@@ -6,6 +6,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { parseKwSegments } from "./memory-parser";
 import { AGENT_DIR } from "./types";
 
 export interface KnowledgeAsset {
@@ -29,8 +30,7 @@ export function collectMemoryAssets(cwd: string): KnowledgeAsset[] {
 			for (const f of fs.readdirSync(dir)) {
 				if (!f.endsWith(".md") || f === "MEMORY.md") continue;
 				// desc = 文件名 kw 段（--kw1,kw2,kw3 → "kw1 / kw2 / kw3"）——零 IO、总有值
-				const kwSeg = f.replace(/\.md$/, "").split("--")[1] ?? "";
-				const desc = kwSeg.split(",").map(s => s.trim()).filter(Boolean).slice(0, 5).join(" / ");
+				const desc = parseKwSegments(f).map(s => s.trim()).filter(Boolean).slice(0, 5).join(" / ");
 				assets.push({ entry: `${prefix}/${f}`, desc });
 			}
 		} catch {

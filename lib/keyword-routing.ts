@@ -1,4 +1,5 @@
 import type { KnowledgeAsset } from "./asset-catalog";
+import { parseKwSegments } from "./memory-parser";
 import { facetOrigin, parseWordEntry, type WordEntry } from "./word-entry";
 
 /** 资产词目集：spec frontmatter 词（frontmatter 形归一）/ 记忆文件名 kw 段词（文件名形归一），统一内部表示 */
@@ -9,9 +10,7 @@ function wordEntriesOf(asset: KnowledgeAsset): WordEntry[] {
 		return cap ? [parseWordEntry(cap.toLowerCase(), "filename")] : [];
 	}
 	const stem = asset.entry.split("/").pop() ?? "";
-	const kwPart = stem.replace(/\.md$/, "").split("--")[1] ?? "";
-	return kwPart
-		.split(",")
+	return parseKwSegments(stem)
 		.map((k) => k.trim().toLowerCase())
 		.filter((k) => k.length >= 2)
 		.map((k) => parseWordEntry(k, "filename"));
