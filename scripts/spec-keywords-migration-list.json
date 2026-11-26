@@ -4,7 +4,8 @@
     "键 = capability 名；值 = frontmatter 形词目数组（facet:主词|同义），由 scripts/spec-keywords-apply.mjs 写入 openspec/specs/<capability>/spec.md。",
     "主词选取原则：①与记忆侧词库同概念复用同一 facet-主词（S2 只见主词，复用即单一入口）；②tech/entity 用英文规范名，domain/behavior/pitfall 用中文；",
     "③同概念词只落在最相关的 spec 上，跨 spec 共享仅限本就同域的簇（aging×2 / 保护文档×2 / compaction×3 / 飞书网关×2 等）；④剔除 read/cleanup/gateway 等共享泛词（裸词扇出误推，batch-234259d9 实证）。",
-    "逆向恢复：git checkout 对应 spec.md，或按 git 历史取回原 keywords 行。"
+    "逆向恢复：git checkout 对应 spec.md，或按 git 历史取回原 keywords 行。",
+    "⚠ 真相源提示（2026-11-26 补）：本清单是迁移当时的一次性产物，不是 keywords 的真相源——盘上 openspec/specs/<capability>/spec.md 的 keywords 行才是。归档同步与人工补词会直接改盘上值而不回写本清单；重跑 spec-keywords-apply.mjs 前必须先按盘上现值重生成条目，否则会把后续追加的词冲掉。"
   ],
   "aging-exemptions": ["domain:上下文遗忘|aging", "domain:aging豁免", "behavior:firstseencap", "domain:豁免路径|skill-entry|read 豁免"],
   "aging-thresholds": ["domain:上下文遗忘|aging", "domain:遗忘阈值|aging-threshold", "domain:阈值选择|select-aging-threshold", "behavior:错误加速|error-acceleration", "behavior:大结果加速|large-result-acceleration", "domain:aging关闭语义|aging-config-off"],
@@ -26,9 +27,9 @@
   "mcp-exposure-config": ["entity:mcp", "domain:exposure 配置|mcp-exposure", "pitfall:配置漂移|config-drift", "domain:工具直出|direct-schema", "domain:直出白名单|whitelist"],
   "memory-routing": ["domain:记忆路由", "domain:判定路由", "tech:ephemeral-hint", "tech:settle-continue", "pitfall:重复提醒"],
   "opsx-agent-shells": ["entity:opsx-writer", "entity:opsx-judge", "domain:执行壳|agent-shells", "domain:工具白名单|tools-whitelist", "behavior:主管升级|contact-supervisor"],
-  "opsx-apply-execution": ["domain:实施循环|opsx-apply|apply", "behavior:节分批|section-batching", "entity:pv-executor", "entity:pv-verifier", "behavior:主仓留守", "behavior:审查跳过|review-skip"],
-  "opsx-archive-execution": ["domain:归档外包|opsx-archive|archive", "behavior:三段外包|three-segment-outsource", "domain:决策沉淀|sedimentation-draft", "domain:adr|ADR|架构决策记录", "behavior:凭证回贴|evidence-pasteback", "domain:记忆定界|memory-scope"],
-  "opsx-briefs-family": ["domain:任务书|briefs", "domain:briefs 文件族|briefs-family", "behavior:三固定段|three-fixed-sections", "domain:绑定声明|binding-declaration"],
+  "opsx-apply-execution": ["domain:实施循环|opsx-apply|apply", "behavior:节分批|section-batching", "entity:pv-executor", "entity:pv-verifier", "behavior:主仓留守", "behavior:审查跳过|review-skip", "domain:锚点保全|anchor-preservation"],
+  "opsx-archive-execution": ["domain:归档外包|opsx-archive|archive", "behavior:三段外包|three-segment-outsource", "domain:决策沉淀|sedimentation-draft", "domain:adr|ADR|架构决策记录", "behavior:凭证回贴|evidence-pasteback", "domain:记忆定界|memory-scope", "domain:回溯判定|metadata-traceback"],
+  "opsx-briefs-family": ["domain:任务书|briefs", "domain:briefs 文件族|briefs-family", "behavior:三固定段|three-fixed-sections", "domain:绑定声明|binding-declaration", "behavior:内容卫生|content-hygiene"],
   "opsx-chart-loading": ["domain:地图装载|opsx-chart|chart", "domain:认知包|cognition-package", "domain:目的地拷问|destination-grill", "behavior:源锚定|source-anchor"],
   "opsx-explore-recon": ["domain:代码侦察|code-recon|explore-recon", "domain:探索讨论|opsx-explore", "behavior:讨论留守", "domain:侦察报告|recon-report"],
   "opsx-fold-convergence": ["domain:收敛判定|opsx-fold|fold", "domain:收敛六条件|six-conditions", "entity:opsx-judge", "behavior:无先验判官|no-prior-judge", "domain:收敛记录|fold-record"],

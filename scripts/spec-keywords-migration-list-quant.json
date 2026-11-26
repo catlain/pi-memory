@@ -5,7 +5,8 @@
     "选取原则：①与全局 L1 记忆同概念复用同一 facet-主词（tech-duckdb / entity-openspec / entity-shepherd 等）；②Quant L2 记忆尚未 facet 化（多为裸词），故同概念把记忆侧裸词挂为同义——S2 选任一写法都能直接命中；",
     "③tech/entity 用英文规范名，domain/behavior/pitfall 用中文主词并附原 keywords 英文标识符为同义（直接匹配兜底）；④跨 spec 共享主词仅限同域簇（归因族 / 多空对称 / opsx 工作流 / 因子缓存族），泛词（config / cache / gate / log / web / rust / pytest / git）不单独成词；",
     "⑤4 个 TBD 空壳（cli-hang-watchdog / data-completeness-audit-sql / experiment-cache-integrity / pool-truncation-ban）不写 keywords，与 catlain 同口径。",
-    "逆向恢复：git checkout 对应 spec.md，或按 git 历史取回原 keywords 行。"
+    "逆向恢复：git checkout 对应 spec.md，或按 git 历史取回原 keywords 行。",
+    "⚠ 真相源提示（2026-11-26 补）：本清单是迁移当时的一次性产物，不是 keywords 的真相源——盘上 openspec/specs/<capability>/spec.md 的 keywords 行才是。归档同步与人工补词会直接改盘上值而不回写本清单；重跑 spec-keywords-apply.mjs 前必须先按盘上现值重生成条目，否则会把后续追加的词冲掉。"
   ],
   "adr-index-retrieval": [
     "domain:ADR检索|adr|index-retrieval|adr-index",
