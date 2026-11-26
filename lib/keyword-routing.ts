@@ -37,12 +37,24 @@ function normalizeToken(t: string, origin: "filename" | "frontmatter" | null): s
 	return e.facet ? e.word : t;
 }
 
+/** LLM 判定输出协议哨兵：单行整行匹配「无」/none/n/a（大小写不敏感）＝判定为空；「单行」由调用方 lines.length===1 保证 */
+const JUDGE_SENTINEL_RE = /^(无|none|n\/a)$/i;
+
+/** 判定输出 token 收集共享件（parseKeywords/parseTopics 共用的协议骨架）：长度窗 [2,40] 过滤（parseKeywords 行内已按窗截断时为恒等二次过滤）+ includes 保序去重 + slice(0,5) 上限；空 → null（判定作废） */
+function collectJudgeTokens(tokens: string[]): string[] | null {
+	const out: string[] = [];
+	for (const t of tokens) {
+		if (t.length >= 2 && t.length <= 40 && !out.includes(t)) out.push(t);
+	}
+	return out.length ? out.slice(0, 5) : null;
+}
+
 /** 判定输出解析：词级容错（分隔符拆分 + 短词过滤 + 词目记法归一到主形），返回 null=判定作废。
  *  `|` 不再作一级分隔（同义记法如 `domain-子代理|subagent` 需整词归一）；无 facet 前缀的含 `|` token 仍按旧语义切分 */
 export function parseKeywords(raw: string): string[] | null {
 	const lines = raw.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-	if (lines.length === 1 && /^(无|none|n\/a)$/i.test(lines[0])) return [];
-	const out: string[] = [];
+	if (lines.length === 1 && JUDGE_SENTINEL_RE.test(lines[0])) return [];
+	const collected: string[] = [];
 	for (const line of lines) {
 		const toks: string[] = [];
 		for (const t of line.split(/[\s,，、;；]+/)) {
@@ -51,11 +63,10 @@ export function parseKeywords(raw: string): string[] | null {
 			else if (t.includes("|")) toks.push(...t.split("|"));
 			else toks.push(t);
 		}
-		for (const t of toks.filter((t) => t.length >= 2 && t.length <= 40).slice(0, 3)) {
-			if (!out.includes(t)) out.push(t);
-		}
+		// 行级截断（每行过滤后取前 3）留在调用方；去重/上限/空→null 交 collectJudgeTokens
+		collected.push(...toks.filter((t) => t.length >= 2 && t.length <= 40).slice(0, 3));
 	}
-	return out.length ? out.slice(0, 5) : null;
+	return collectJudgeTokens(collected);
 }
 
 /** S1 领域名提取输出解析：领域名是自由文本（无词库约束），按行/顿号切分，剥序号与 markdown 残渣；返回 null=无领域 */
@@ -72,15 +83,12 @@ export function parseTopics(raw: string): string[] | null {
 				.trim(),
 		)
 		.filter(Boolean);
-	if (lines.length === 1 && /^(无|none|n\/a)$/i.test(lines[0])) return [];
-	const out: string[] = [];
+	if (lines.length === 1 && JUDGE_SENTINEL_RE.test(lines[0])) return [];
+	const collected: string[] = [];
 	for (const line of lines) {
-		for (const t of line.split(/[、，,;；]+/)) {
-			const s = t.trim();
-			if (s.length >= 2 && s.length <= 40 && !out.includes(s)) out.push(s);
-		}
+		for (const t of line.split(/[、，,;；]+/)) collected.push(t.trim());
 	}
-	return out.length ? out.slice(0, 5) : null;
+	return collectJudgeTokens(collected);
 }
 
 /** 资产匹配：对资产清单线性扫描（逐资产 wordEntriesOf 展开同义 forms 后 some/includes 判定；入口对词 trim/小写化、长度 ≥2 过滤）；输入为 S2 词表映射输出（judgeBatch 返回值，经 parseKeywords 归一的词数组），S1 领域名不直接进入匹配；同义 forms 任一命中即选中该资产（按 entry 去重）；无自创兜底，desc 不参与匹配 */
