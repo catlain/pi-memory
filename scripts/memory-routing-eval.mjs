@@ -1,6 +1,6 @@
 // 记忆路由判定 eval（两段选词任务）：score 模式 5.3 跑分出对错明细；analyze 模式 5.4 teacher 复盘
 // 用法:
-//   node scripts/memory-routing-eval.mjs score ["S2 prompt覆盖"] [provider/model] [--one <caseId>] → 跑分（缺省 5.3，两段 S1 领域提取→S2 词表映射）
+//   node scripts/memory-routing-eval.mjs score ["S2 prompt覆盖"] [provider/model] [--one <caseId>] [--nofilter] → 跑分（缺省 5.3，两段 S1 领域提取→S2 词表映射；--nofilter 关 S2 白名单过滤，复跑旧基线口径）
 //   node scripts/memory-routing-eval.mjs analyze [跑分明细.json] [provider/model] → teacher 复盘（缺省读 -last.json，模型缺省 5.4）
 // 矩阵复刻线上 routing.ts 的 judgeBatch 两段链：TOPIC/MAP 提示词 + 两段 question + parseTopics/parseKeywords + buildVocabulary
 //（全部 jiti 加载 lib 同源实现，勿自造）——包装不同则结论对线上无效
@@ -52,7 +52,15 @@ const parseKeywordsLib = loadTsExport(krPath, (m) => (typeof m.parseKeywords ===
 const buildVocabLib = loadTsExport(krPath, (m) => (typeof m.buildVocabulary === "function" ? m.buildVocabulary : null));
 const collectMemoryLib = loadTsExport(acPath, (m) => (typeof m.collectMemoryAssets === "function" ? m.collectMemoryAssets : null));
 const collectSpecLib = loadTsExport(acPath, (m) => (typeof m.collectSpecAssets === "function" ? m.collectSpecAssets : null));
+const filterByVocabularyLib = loadTsExport(krPath, (m) => (typeof m.filterByVocabulary === "function" ? m.filterByVocabulary : null));
 if (topicPrompt === null || mapPrompt === null || parseTopicsLib === null || parseKeywordsLib === null) console.error("WARN: 两段提示词/解析接线失败，回退内联兜底（与 lib 有漂移风险，结论降级）");
+// S2 白名单过滤运行态：activeVocab=当前批词表（score 每批更新），s2FilterOn=false 表示过滤关闭（--nofilter 或接线失败回退）
+let activeVocab = null;
+let s2FilterOn = true;
+if (filterByVocabularyLib === null) {
+	console.error("WARN: filterByVocabulary 接线失败，回退无过滤（与旧基线同口径，跑分结论标注 S2=off）");
+	s2FilterOn = false;
+}
 
 const HOME = process.env.USERPROFILE ?? process.env.HOME;
 const AGENT = `${HOME}/.pi/agent`;
@@ -169,7 +177,12 @@ function parseKeywordsLite(raw) {
 
 /** 两段解析封装（线上 routing.ts 同义：parseTopicList/parseMap——null 归空集 fail-open，S1 空= S2 不调用） */
 const parseTopicList = (raw) => (parseTopicsLib ?? parseTopicsLite)(raw) ?? [];
-const parseMap = (raw) => (parseKeywordsLib ?? parseKeywordsLite)(raw) ?? [];
+// S2 判定入口 = lib 的 parseMap（未过滤层）接 filterByVocabulary 白名单过滤：s2FilterOn=true 且 activeVocab 就绪时先滤后解析；
+// 关闭/回退时直收原始 token（与旧基线同口径）
+const parseMap = (raw) => {
+	const filtered = filterByVocabularyLib && activeVocab && s2FilterOn ? filterByVocabularyLib(raw, activeVocab) : raw;
+	return (parseKeywordsLib ?? parseKeywordsLite)(filtered) ?? [];
+};
 
 /** S2 判定词表：线上链（jiti 同源 collectMemoryAssets+collectSpecAssets+buildVocabulary，includeSpecs 线上默认 true）；jiti 不可用回退本地复刻 */
 function buildOnlineVocab(cwd) {
@@ -226,12 +239,13 @@ async function score(promptOverride, modelArg, oneId) {
 	const local = buildVocab(cwd); // 评分链 wordAssets 倒排（资产级评分沿用）
 	const onlineVocab = buildOnlineVocab(cwd); // S2 判定词表：线上链优先（jiti 同源）
 	const vocab = onlineVocab ?? local.words;
+	activeVocab = vocab; // 供 parseMap 的 S2 白名单过滤读取（每批更新）
 	const spec = JSON.parse(readFileSync(new URL("./memory-routing-eval-cases.json", import.meta.url), "utf8"));
 	// 两段提示词：S1=TOPIC（领域提取）恒线上版；S2=MAP（词表映射）支持覆盖（原单段覆盖语义同位）
 	const pf = promptOverride?.startsWith("@") ? readFileSync(promptOverride.slice(1), "utf8") : null;
 	const s1Prompt = TOPIC_SYSTEM_PROMPT;
 	const s2Prompt = pf ?? promptOverride ?? MAP_SYSTEM_PROMPT;
-	console.log(`判定模型=${mp}/${mi}（两段 S1 领域提取→S2 词表映射，温度 0.1）  词表=${vocab.length} 词（${onlineVocab ? "lib 线上链" : "本地复刻"}）  评分倒排=${local.wordAssets.size} 键  语料=${spec.cases.length} 条  S2 prompt=${pf ? "文件版" : promptOverride ? "覆盖版" : "基线（线上版）"}`);
+	console.log(`判定模型=${mp}/${mi}（两段 S1 领域提取→S2 词表映射，温度 0.1）  词表=${vocab.length} 词（${onlineVocab ? "lib 线上链" : "本地复刻"}）  评分倒排=${local.wordAssets.size} 键  语料=${spec.cases.length} 条  S2 prompt=${pf ? "文件版" : promptOverride ? "覆盖版" : "基线（线上版）"}  S2 白名单=${s2FilterOn ? "on" : "off"}（词表 ${vocab.length} 词）`);
 	const one = oneId ?? process.env.DBG_ONLY ?? null; // --one/DBG_ONLY 单条调试（两段直出）
 	let pass = 0, tp = 0, miss = 0, fp = 0, errs = 0;
 	const details = [];
@@ -320,6 +334,12 @@ async function analyze(detailFile, modelArg) {
 const argv = process.argv.slice(2);
 const oneIdx = argv.indexOf("--one");
 const oneId = oneIdx >= 0 ? argv.splice(oneIdx, 2)[1] : null;
+// --nofilter：关掉 S2 白名单过滤（parseMap 直收原始 token），复跑出与旧基线同口径的对照分
+const noFilterIdx = argv.indexOf("--nofilter");
+if (noFilterIdx >= 0) {
+	argv.splice(noFilterIdx, 1);
+	s2FilterOn = false;
+}
 const [mode, a1, a2] = argv;
 if (mode === "analyze") await analyze(a1, a2);
 else await score(a1, a2, oneId);

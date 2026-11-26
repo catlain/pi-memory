@@ -48,15 +48,21 @@ function collectJudgeTokens(tokens: string[]): string[] | null {
 	return out.length ? out.slice(0, 5) : null;
 }
 
+/** 关键词判定输出的行分隔共享常量（parseKeywords/filterByVocabulary 共用；parseTopics 行分隔同字面量） */
+export const KEYWORD_LINE_SPLIT_RE = /\r?\n/;
+
+/** 关键词判定输出的词分隔共享常量（parseKeywords/filterByVocabulary 共用；parseTopics 词分隔是另一个不含空白的正则，勿混用） */
+export const KEYWORD_TOKEN_SPLIT_RE = /[\s,，、;；]+/;
+
 /** 判定输出解析：词级容错（分隔符拆分 + 短词过滤 + 词目记法归一到主形），返回 null=判定作废。
  *  `|` 不再作一级分隔（同义记法如 `domain-子代理|subagent` 需整词归一）；无 facet 前缀的含 `|` token 仍按旧语义切分 */
 export function parseKeywords(raw: string): string[] | null {
-	const lines = raw.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+	const lines = raw.trim().split(KEYWORD_LINE_SPLIT_RE).map((l) => l.trim()).filter(Boolean);
 	if (lines.length === 1 && JUDGE_SENTINEL_RE.test(lines[0])) return [];
 	const collected: string[] = [];
 	for (const line of lines) {
 		const toks: string[] = [];
-		for (const t of line.split(/[\s,，、;；]+/)) {
+		for (const t of line.split(KEYWORD_TOKEN_SPLIT_RE)) {
 			const origin = facetOrigin(t);
 			if (origin || t.includes("=")) toks.push(normalizeToken(t, origin));
 			else if (t.includes("|")) toks.push(...t.split("|"));
@@ -68,10 +74,26 @@ export function parseKeywords(raw: string): string[] | null {
 	return collectJudgeTokens(collected);
 }
 
+/** S2 输出词表过滤（白名单）：按共享常量切分 S2 原始输出，在剥前缀之前做成员判定——trim + 小写 ∈ W（W=词表展示形集合，
+ *  判定形=展示形：facet 词目 `facet-主词` 连字符形 / legacy 词原样）即原样保留 token（保留原始大小写与前缀，不归一），∉ W 丢弃；
+ *  保留 token 每行一个重新拼接返回；全部被滤返回空串（`parseKeywords("")` → null → 既有「S2 空 = 不路由」fail-open 语义）。
+ *  哨兵「无/none/n/a」天然 ∉ W → 空串；滤掉的词不进 parseKeywords/matchAssets/buildHintText 的判定依据 */
+export function filterByVocabulary(raw: string, vocab: string[]): string {
+	const W = new Set(vocab.map((v) => v.trim().toLowerCase()));
+	const kept: string[] = [];
+	for (const line of raw.split(KEYWORD_LINE_SPLIT_RE)) {
+		for (const t of line.split(KEYWORD_TOKEN_SPLIT_RE)) {
+			const tok = t.trim();
+			if (tok && W.has(tok.toLowerCase())) kept.push(tok);
+		}
+	}
+	return kept.join("\n");
+}
+
 /** S1 领域名提取输出解析：领域名是自由文本（无词库约束），按行/顿号切分，剥序号与 markdown 残渣；返回 null=无领域 */
 export function parseTopics(raw: string): string[] | null {
 	const lines = raw
-		.split(/\r?\n/)
+		.split(KEYWORD_LINE_SPLIT_RE)
 		.map((l) =>
 			l
 				.replace(/[*#`>_]+/g, "")

@@ -5,7 +5,7 @@
 import { createJudge, type JudgeInstance } from "@pi-atelier/shared-utils/judge";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { collectMemoryAssets, collectSpecAssets, type KnowledgeAsset } from "./asset-catalog";
-import { buildVocabulary, matchAssets, buildHintText, parseKeywords, parseTopics, MAP_SYSTEM_PROMPT, TOPIC_SYSTEM_PROMPT } from "./keyword-routing";
+import { buildVocabulary, filterByVocabulary, matchAssets, buildHintText, parseKeywords, parseTopics, MAP_SYSTEM_PROMPT, TOPIC_SYSTEM_PROMPT } from "./keyword-routing";
 import { createReadTracker } from "./read-tracker";
 import { loadConfig, setRoutingConfig, type RoutingConfig } from "./routing-config";
 import { SignalPool } from "./signal-pool";
@@ -14,7 +14,7 @@ import { loadRoutingState, purgeStaleStates, saveRoutingState } from "./routing-
 
 export { loadConfig, setRoutingConfig };
 
-/** S2 词库匹配解析：parseKeywords 词库过滤后可能为 null（全部词表外），归一为空数组 */
+/** S2 词库匹配解析（未过滤的词库解析层，词表白名单包装见 judgeBatch）：parseKeywords 词库过滤后可能为 null（全部词表外），归一为空数组 */
 const parseMap: (raw: string) => string[] = (raw) => parseKeywords(raw) ?? [];
 
 /** S1 领域名提取解析：无可命名领域 → 空集（S2 不调用） */
@@ -32,7 +32,6 @@ export class MemoryRouter {
 		return this.pool.chars;
 	}
 	private judgedBatches = new Set<string>();
-	private judgeInstance: JudgeInstance<string[]> | null = null;
 	private topicJudge: JudgeInstance<string[]> | null = null;
 	private pendingCtx: unknown = null;
 	readonly prompted = new PromptedSet();
@@ -78,7 +77,6 @@ export class MemoryRouter {
 	/** message_end 事件的 ExtensionContext —— judge 调 LLM 的必要通道，首个事件到达时注入 */
 	setJudgeContext(ctx: unknown): void {
 		this.pendingCtx = ctx;
-		if (this.judgeInstance) (this.judgeInstance as unknown as { setContext(c: unknown): void }).setContext(ctx);
 		if (this.topicJudge) (this.topicJudge as unknown as { setContext(c: unknown): void }).setContext(ctx);
 	}
 
@@ -152,7 +150,8 @@ export class MemoryRouter {
 		if (this.config.includeSpecs) assets.push(...collectSpecAssets(this.cwd));
 		const vocab = buildVocabulary(assets);
 		if (vocab.length === 0) return [];
-		const { topic, map } = this.ensureJudges();
+		// S2 解析器 = parseMap 的词表感知包装（白名单过滤 + 归一），闭包捕获本批词表；map judge 随批构建，S1 topic judge 保持既有缓存复用
+		const { topic, map } = this.ensureJudges((raw) => parseMap(filterByVocabulary(raw, vocab)));
 		const judgeOpts = { contextLabel, model: this.config.judgeModel || undefined };
 		const topics = await topic.judge({
 			question: "列出这段工作记录正在处理的知识领域名称（每行一个，最多 5 个，无可命名领域输出“无”）。",
@@ -170,7 +169,7 @@ export class MemoryRouter {
 		return mapped ?? [];
 	}
 
-	private ensureJudges() {
+	private ensureJudges(mapParse: (raw: string) => string[]) {
 		const logDir = `${process.env.USERPROFILE ?? process.env.HOME ?? ""}/.pi/agent/logs/`;
 		const mk = (label: string, systemPrompt: string, parse: (raw: string) => string[]): JudgeInstance<string[]> => {
 			const inst = createJudge<string[]>({
@@ -184,8 +183,8 @@ export class MemoryRouter {
 			return inst;
 		};
 		this.topicJudge ??= mk("memory-routing-topics", TOPIC_SYSTEM_PROMPT, parseTopicList);
-		this.judgeInstance ??= mk("memory-routing-map", MAP_SYSTEM_PROMPT, parseMap);
-		return { topic: this.topicJudge, map: this.judgeInstance };
+		const map = mk("memory-routing-map", MAP_SYSTEM_PROMPT, mapParse); // 随批构建（不跨批缓存），mk 内拿 pendingCtx
+		return { topic: this.topicJudge, map };
 	}
 }
 
