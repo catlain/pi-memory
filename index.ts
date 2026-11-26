@@ -16,21 +16,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
-import { detectConflicts } from "./lib/conflict-detect";
 import { registerMemoryHook } from "./lib/memory-hook";
-import {
-	type MemoryEntry,
-	parseFileName,
-	scanMemoryDir,
-} from "./lib/memory-parser";
-import {
-	AGENT_DIR,
-	HARD_FILE_LIMIT,
-	HINT_FILE_LIMIT,
-	MAX_FILE_LINES,
-	SOFT_FILE_LIMIT,
-} from "./lib/types";
-import { checkKeywordFacets, rebuildIndex } from "./lib/writer";
+import { type MemoryEntry, scanMemoryDir } from "./lib/memory-parser";
+import { executeMemoryUpdate } from "./lib/memory-update";
+import { AGENT_DIR, MAX_FILE_LINES } from "./lib/types";
+import { rebuildIndex } from "./lib/writer";
 import { registerRouting } from "./lib/routing-register";
 
 export default function memoryToolsExtension(pi: ExtensionAPI) {
@@ -154,140 +144,8 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 			_onUpdate,
 			ctx,
 		) {
-			const cwd = (ctx as any).cwd || process.cwd();
-			const effectiveScope: "L1" | "L2" = params.scope === "L1" ? "L1" : "L2";
-			const targetDir =
-				effectiveScope === "L1"
-					? path.join(AGENT_DIR, "memory")
-					: path.join(cwd, ".pi", "memory");
-			const indexPath =
-				effectiveScope === "L1"
-					? path.join(AGENT_DIR, "MEMORY.md")
-					: path.join(cwd, ".pi", "memory", "MEMORY.md");
-
-			fs.mkdirSync(targetDir, { recursive: true });
-
-			// 安全检查：只允许 .md 文件，不允许路径遍历
-			const fileName = `${params.fileName.replace(/\.md$/, "")}.md`;
-			if (fileName.includes("/") || fileName.includes("\\")) {
-				return {
-					content: [{ type: "text", text: "❌ 文件名不允许包含路径分隔符" }],
-					details: {},
-				};
-			}
-
-			const filePath = path.join(targetDir, fileName);
-			const parsed = parseFileName(fileName);
-			// keyword-taxonomy 2.1：kw 段 facet 前缀校验（非法 facet/非法字符拒绝；全 legacy 放行+警告）
-			const kwCheck = checkKeywordFacets(parsed.keywords);
-			if (kwCheck.error) {
-				return {
-					content: [{ type: "text", text: kwCheck.error }],
-					details: {},
-				};
-			}
-			const isOverwrite = fs.existsSync(filePath);
-			const contentBytes = Buffer.byteLength(params.content, "utf-8");
-			const MAX_CONTENT_BYTES = 50_000; // 50KB
-			if (contentBytes > MAX_CONTENT_BYTES) {
-				return {
-					content: [
-						{
-							type: "text",
-							text: `❌ 内容 ${(contentBytes / 1024).toFixed(1)}KB 超过 ${MAX_CONTENT_BYTES / 1000}KB 限制`,
-						},
-					],
-					details: {},
-				};
-			}
-			const contentLines = params.content.split("\n").length;
-
-			// 行数硬限制
-			if (contentLines > MAX_FILE_LINES) {
-				return {
-					content: [
-						{
-							type: "text",
-							text: `❌ 内容 ${contentLines} 行，超过 ${MAX_FILE_LINES} 行硬限制，请精简或拆分后重试`,
-						},
-					],
-					details: {},
-				};
-			}
-
-			// 记忆总数硬限制 — 先检查再写
-			const totalFiles = fs.existsSync(targetDir)
-				? fs
-						.readdirSync(targetDir)
-						.filter((f) => f.endsWith(".md") && f !== "MEMORY.md").length
-				: 0;
-			// 覆盖已有文件不增加总数，不算超标
-			const effectiveTotal = isOverwrite ? totalFiles : totalFiles + 1;
-			if (effectiveTotal > HARD_FILE_LIMIT) {
-				return {
-					content: [
-						{
-							type: "text",
-							text: `❌ ${effectiveScope} 记忆文件已达 ${totalFiles} 个（硬限制 ${HARD_FILE_LIMIT}），拒绝写入。请先用 memory_index 查看，合并/删除后重试。`,
-						},
-					],
-					details: {},
-				};
-			}
-
-			// 写入前检测冲突：同 topic 或高关键词重叠 → 硬拒绝
-			if (fs.existsSync(targetDir)) {
-				const conflicts = detectConflicts(targetDir, fileName, parsed);
-				if (conflicts.length > 0) {
-					const conflictList = conflicts
-						.map((c) => `  - ${c.name} (${c.reason})`)
-						.join("\n");
-					return {
-						content: [
-							{
-								type: "text",
-								text: [
-									`❌ 检测到相关记忆，拒绝写入。请先处理冲突：`,
-									``,
-									conflictList,
-									``,
-									`处理方法（按优先级）：`,
-									`1. 合并：内容互补 → 读取所有冲突文件 → 整合为一份 → 用 memory_update 覆盖其中一个的文件名 → 删除其余文件`,
-									`2. 取代：新内容完全覆盖旧结论 → 改用冲突文件的文件名写入（覆盖），不要新建`,
-									`3. 确认不相关 → 在 fileName 中调整 topic 或关键词使重叠 < 3，再重试`,
-									``,
-									`⚠️ 不允许无视此提示。必须处理冲突后才能写入。`,
-								].join("\n"),
-							},
-						],
-						details: {},
-					};
-				}
-			}
-
-			// 所有检查通过，写入文件
-			fs.writeFileSync(filePath, params.content, "utf-8");
-			// 全量重建索引，保证索引 === 磁盘
-			rebuildIndex(targetDir, indexPath, effectiveScope);
-
-			// 成功消息
-			const action = isOverwrite ? "覆盖" : "新建";
-			const totalWarning =
-				totalFiles > SOFT_FILE_LIMIT
-					? `\n⚠️ ${effectiveScope} 记忆文件 ${totalFiles} 个，接近 ${HARD_FILE_LIMIT} 硬限制，请尽快清理合并`
-					: totalFiles > HINT_FILE_LIMIT
-						? `\n💡 ${effectiveScope} 记忆文件 ${totalFiles} 个，注意控制数量`
-						: "";
-
-			return {
-				content: [
-					{
-						type: "text",
-						text: `✅ ${action}: ${fileName} (${contentLines} 行)${totalWarning}${kwCheck.legacyHint ?? ""}`,
-					},
-				],
-				details: {},
-			};
+			// 职责链（目标解析/校验/冲突检测/落盘/消息拼装）下沉至 lib/memory-update.ts（D2）
+			return executeMemoryUpdate(params, (ctx as any).cwd || process.cwd());
 		},
 	});
 }
