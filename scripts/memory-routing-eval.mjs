@@ -1,12 +1,12 @@
 // 记忆路由判定 eval（两段选词任务）：score 模式 5.3 跑分出对错明细；analyze 模式 5.4 teacher 复盘
 // 用法（--help / -h 打印同文，不执行）:
-//   node scripts/memory-routing-eval.mjs score ["S2 prompt覆盖"] [provider/model] [--one <caseId>] [--nofilter] → 跑分（缺省 5.3，两段 S1 领域提取→S2 词表映射；--nofilter 关 S2 白名单过滤，复跑旧基线口径）
-//   node scripts/memory-routing-eval.mjs analyze [跑分明细.json] [provider/model] → teacher 复盘（缺省读 -last.json，模型缺省 5.4）
-// ⚠ 两个模式都调在线 LLM 且输出文件名硬编码（score 无条件覆盖写 -last.json，含 --one 单条模式）——跑前先备份；未知 mode 报错退出不执行
+//   node scripts/memory-routing-eval.mjs score ["S2 prompt覆盖"] [provider/model] [--one <caseId>] [--nofilter] [--out <路径>] → 跑分（缺省 5.3，两段 S1 领域提取→S2 词表映射；--nofilter 关 S2 白名单过滤，复跑旧基线口径；--out 明细 json 另存）
+//   node scripts/memory-routing-eval.mjs analyze [跑分明细.json] [provider/model] [--out <路径>] → teacher 复盘（缺省读 -last.json，模型缺省 5.4；--out 复盘 md 另存）
+// ⚠ 两个模式都调在线 LLM；不给 --out 时输出文件名固定且每次运行都覆盖（score 无条件覆盖写 -last.json，含 --one 单条模式）——跑前先备份或用 --out 另存；未知 mode 报错退出不执行
 // 矩阵复刻线上 routing.ts 的 judgeBatch 两段链：TOPIC/MAP 提示词 + 两段 question + parseTopics/parseKeywords + buildVocabulary
 //（全部 jiti 加载 lib 同源实现，勿自造）——包装不同则结论对线上无效
 import { readFileSync, writeFileSync, readdirSync, existsSync, appendFileSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
@@ -16,18 +16,19 @@ const require = createRequire(import.meta.url);
 const USAGE = `记忆路由判定 eval（两段选词任务）——矩阵复刻线上 routing.ts 的 judgeBatch 两段链（解析/词表/提示词全部 jiti 同源加载 lib）
 
 用法:
-  node scripts/memory-routing-eval.mjs score ["S2 提示词覆盖"] [provider/model] [--one <caseId>] [--nofilter]
+  node scripts/memory-routing-eval.mjs score ["S2 提示词覆盖"] [provider/model] [--one <caseId>] [--nofilter] [--out <路径>]
       跑分：对 scripts/memory-routing-eval-cases.json 全部语料跑两段判定（S1 领域提取 → S2 词表映射，温度 0.1）
       缺省模型 zai-coding-cn/glm-5.3；"S2 提示词覆盖" 以 @ 开头视为文件路径、否则当提示词正文，缺省线上 MAP_SYSTEM_PROMPT
       --one <caseId>  单条调试（两段直出 DBG 详情；等价环境变量 DBG_ONLY）
       --nofilter      关掉 S2 白名单过滤（复跑旧基线口径）
-  node scripts/memory-routing-eval.mjs analyze [跑分明细.json] [provider/model]
-      teacher 复盘：缺省读 memory-routing-eval-last.json，缺省模型 5.4
+      --out <路径>    明细 json 改道另存（相对当前工作目录解析，父目录不存在则创建）
+  node scripts/memory-routing-eval.mjs analyze [跑分明细.json] [provider/model] [--out <路径>]
+      teacher 复盘：缺省读 memory-routing-eval-last.json，缺省模型 5.4；--out 把复盘 md 改道另存
 
-⚠ 两个模式都调用在线 LLM 并写文件，输出文件名硬编码、没有 --out：
-    score   → 覆盖写 scripts/memory-routing-eval-last.json（--one 单条模式同样会写）
-    analyze → 覆盖写 scripts/memory-routing-teacher-advice.md
-  跑前先备份产物。mode 省略时按 score 执行；未知 mode 报错退出（exit 2），不执行任何判定。
+⚠ 两个模式都调用在线 LLM 并写文件。不给 --out 时产物文件名固定、每次运行都覆盖：
+    score   → scripts/memory-routing-eval-last.json（--one 单条模式同样会写）
+    analyze → scripts/memory-routing-teacher-advice.md
+  复跑前先备份或用 --out 另存。mode 省略时按 score 执行；未知 mode 报错退出（exit 2），不执行任何判定。
 密钥：~/.pi/agent/auth.json 的 provider key，或环境变量 ZAI_API_KEY / ZAI_CODING_CN_API_KEY`;
 if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) {
 	console.log(USAGE);
@@ -256,8 +257,20 @@ const wrapUser = (question, text) => `${question}\n\n待判断文本（仅为判
 const Q_TOPIC = "列出这段工作记录正在处理的知识领域名称（每行一个，最多 5 个，无可命名领域输出“无”）。";
 const Q_MAP_PREFIX = "为下列领域名称在词库中找出最相关的词（只输出词库原样词，每行一个，最多 5 个，均不相关输出“无”）。\n词库：";
 
-async function score(promptOverride, modelArg, oneId) {
+// 产物落点解析：缺省 = scripts/ 下固定文件；给了 --out 路径则相对当前工作目录解析（绝对路径原样），父目录不存在则创建。
+// 在跑任何判定之前调用——路径有问题时立刻报错，不浪费在线调用
+function resolveOut(p) {
+	if (p instanceof URL) return fileURLToPath(p);
+	const abs = resolve(process.cwd(), p);
+	const parent = dirname(abs);
+	if (!existsSync(parent)) mkdirSync(parent, { recursive: true });
+	return abs;
+}
+
+async function score(promptOverride, modelArg, oneId, outPath) {
 	const [mp, mi] = (modelArg ?? "zai-coding-cn/glm-5.3").split("/");
+	const outFile = resolveOut(outPath ?? new URL("./memory-routing-eval-last.json", import.meta.url));
+	console.log(`明细产物 → ${outFile}${outPath ? "" : "（缺省固定产物，每次 score 都会覆盖；另存请用 --out）"}`);
 	const { model, apiKey } = await getModel(mp, mi);
 	const cwd = "C:/Users/Administrator/.pi/agent/git/github.com/catlain";
 	const local = buildVocab(cwd); // 评分链 wordAssets 倒排（资产级评分沿用）
@@ -326,15 +339,17 @@ async function score(promptOverride, modelArg, oneId) {
 	}
 	console.log(`\n结果: ${pass}/${cases.length} 通过（TP 命中 ${tp} / 漏报 ${miss} / 误报 FP ${fp} / 调用异常 ${errs}）`);
 	const out = { pass, total: cases.length, tp, miss, fp, errs, vocabSource: onlineVocab ? "lib" : "local-replica", vocabSize: vocab.length, promptUsed: { s1: s1Prompt.slice(0, 100), s2: s2Prompt.slice(0, 100) }, promptFull: { s1: s1Prompt, s2: s2Prompt }, details };
-	writeFileSync(new URL("./memory-routing-eval-last.json", import.meta.url), JSON.stringify(out, null, 1));
-	console.log("明细已写 scripts/memory-routing-eval-last.json（供 analyze 模式复盘）");
+	writeFileSync(outFile, JSON.stringify(out, null, 1));
+	console.log(`明细已写 ${outFile}（供 analyze 模式复盘）`);
 	process.exit(pass === cases.length ? 0 : 1);
 }
 
-async function analyze(detailFile, modelArg) {
+async function analyze(detailFile, modelArg, outPath) {
 	const [mp, mi] = (modelArg ?? "zai-coding-cn/glm-5.4").split("/");
 	const { model, apiKey } = await getModel(mp, mi);
 	const f = detailFile ?? new URL("./memory-routing-eval-last.json", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+	const outFile = resolveOut(outPath ?? new URL("./memory-routing-teacher-advice.md", import.meta.url));
+	console.log(`复盘产物 → ${outFile}${outPath ? "" : "（缺省固定产物，每次 analyze 都会覆盖；另存请用 --out）"}`);
 	const last = JSON.parse(readFileSync(f, "utf8"));
 	const casesFile = JSON.parse(readFileSync(new URL("./memory-routing-eval-cases.json", import.meta.url), "utf8"));
 	// promptFull 兼容两段对象（新版）与单串（旧版明细）
@@ -350,7 +365,7 @@ async function analyze(detailFile, modelArg) {
 		JSON.stringify(last.details.map((d) => ({ id: d.id, 人工verdict: d.verdict, expected: d.expected, S1领域: d.topics, 判定answer: d.answer, 异常段: d.stage, 通过: d.ok })), null, 1);
 	console.log(`teacher 模型=${mp}/${mi}，输入明细 ${last.details.length} 条（通过 ${last.pass}/${last.total}）`);
 	const raw = await callLLM({ model, apiKey }, teacherSystem, user);
-	writeFileSync(new URL("./memory-routing-teacher-advice.md", import.meta.url), raw);
+	writeFileSync(outFile, raw);
 	console.log("\n===== teacher 分析结果 =====\n" + raw);
 }
 
@@ -364,11 +379,18 @@ if (noFilterIdx >= 0) {
 	argv.splice(noFilterIdx, 1);
 	s2FilterOn = false;
 }
+// --out <路径>：产物改道（score 明细 json / analyze 复盘 md），相对当前工作目录解析；缺省仍写 scripts/ 下固定文件
+const outIdx = argv.indexOf("--out");
+const outPath = outIdx >= 0 ? argv.splice(outIdx, 2)[1] : null;
+if (outIdx >= 0 && (outPath === undefined || outPath.startsWith("--"))) {
+	console.error("--out 需要一个路径参数（如 --out runs/s2-run1.json）；未执行任何判定、未写任何文件");
+	process.exit(2);
+}
 const [mode, a1, a2] = argv;
 // 未知 mode（含把 --xxx 误当 mode）→ 报错退出，不再落默认 score（防「想看用法却跑了一轮在线判定并覆盖 -last.json」）
 if (mode !== undefined && mode !== "score" && mode !== "analyze") {
 	console.error(`未知 mode「${mode}」——只接受 score / analyze（--help 看用法）；未执行任何判定、未写任何文件`);
 	process.exit(2);
 }
-if (mode === "analyze") await analyze(a1, a2);
-else await score(a1, a2, oneId);
+if (mode === "analyze") await analyze(a1, a2, outPath);
+else await score(a1, a2, oneId, outPath);
