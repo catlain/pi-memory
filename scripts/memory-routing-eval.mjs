@@ -1,7 +1,8 @@
 // 记忆路由判定 eval（两段选词任务）：score 模式 5.3 跑分出对错明细；analyze 模式 5.4 teacher 复盘
-// 用法:
+// 用法（--help / -h 打印同文，不执行）:
 //   node scripts/memory-routing-eval.mjs score ["S2 prompt覆盖"] [provider/model] [--one <caseId>] [--nofilter] → 跑分（缺省 5.3，两段 S1 领域提取→S2 词表映射；--nofilter 关 S2 白名单过滤，复跑旧基线口径）
 //   node scripts/memory-routing-eval.mjs analyze [跑分明细.json] [provider/model] → teacher 复盘（缺省读 -last.json，模型缺省 5.4）
+// ⚠ 两个模式都调在线 LLM 且输出文件名硬编码（score 无条件覆盖写 -last.json，含 --one 单条模式）——跑前先备份；未知 mode 报错退出不执行
 // 矩阵复刻线上 routing.ts 的 judgeBatch 两段链：TOPIC/MAP 提示词 + 两段 question + parseTopics/parseKeywords + buildVocabulary
 //（全部 jiti 加载 lib 同源实现，勿自造）——包装不同则结论对线上无效
 import { readFileSync, writeFileSync, readdirSync, existsSync, appendFileSync, mkdirSync } from "node:fs";
@@ -9,6 +10,29 @@ import { dirname } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
+
+// --help / -h：只打印用法即退出——放在一切模块加载之前，不调 LLM、不写任何文件
+//（2026-11-26 事故：脚本曾不识别 --help，未知参数落默认 score 模式，56 秒跑完在线判定并覆盖了 D8 基线 -last.json）
+const USAGE = `记忆路由判定 eval（两段选词任务）——矩阵复刻线上 routing.ts 的 judgeBatch 两段链（解析/词表/提示词全部 jiti 同源加载 lib）
+
+用法:
+  node scripts/memory-routing-eval.mjs score ["S2 提示词覆盖"] [provider/model] [--one <caseId>] [--nofilter]
+      跑分：对 scripts/memory-routing-eval-cases.json 全部语料跑两段判定（S1 领域提取 → S2 词表映射，温度 0.1）
+      缺省模型 zai-coding-cn/glm-5.3；"S2 提示词覆盖" 以 @ 开头视为文件路径、否则当提示词正文，缺省线上 MAP_SYSTEM_PROMPT
+      --one <caseId>  单条调试（两段直出 DBG 详情；等价环境变量 DBG_ONLY）
+      --nofilter      关掉 S2 白名单过滤（复跑旧基线口径）
+  node scripts/memory-routing-eval.mjs analyze [跑分明细.json] [provider/model]
+      teacher 复盘：缺省读 memory-routing-eval-last.json，缺省模型 5.4
+
+⚠ 两个模式都调用在线 LLM 并写文件，输出文件名硬编码、没有 --out：
+    score   → 覆盖写 scripts/memory-routing-eval-last.json（--one 单条模式同样会写）
+    analyze → 覆盖写 scripts/memory-routing-teacher-advice.md
+  跑前先备份产物。mode 省略时按 score 执行；未知 mode 报错退出（exit 2），不执行任何判定。
+密钥：~/.pi/agent/auth.json 的 provider key，或环境变量 ZAI_API_KEY / ZAI_CODING_CN_API_KEY`;
+if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) {
+	console.log(USAGE);
+	process.exit(0);
+}
 const compat = require("C:/Users/Administrator/.pi/agent/git/github.com/catlain/_sdk-link/node_modules/@earendil-works/pi-ai/dist/compat.js");
 
 // ── jiti 加载基建：本地 node_modules → _sdk-link 绝对路径 → 兜底 null（词目/两段提示词/解析均与线上 lib 同源） ──
@@ -341,5 +365,10 @@ if (noFilterIdx >= 0) {
 	s2FilterOn = false;
 }
 const [mode, a1, a2] = argv;
+// 未知 mode（含把 --xxx 误当 mode）→ 报错退出，不再落默认 score（防「想看用法却跑了一轮在线判定并覆盖 -last.json」）
+if (mode !== undefined && mode !== "score" && mode !== "analyze") {
+	console.error(`未知 mode「${mode}」——只接受 score / analyze（--help 看用法）；未执行任何判定、未写任何文件`);
+	process.exit(2);
+}
 if (mode === "analyze") await analyze(a1, a2);
 else await score(a1, a2, oneId);
