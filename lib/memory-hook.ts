@@ -12,6 +12,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { resolveMemoryInjection } from "./memory-inject";
 import { loadInjectionConfig, setInjectionConfig } from "./injection-config";
+import { notifyWriteFailure } from "./settings-notify";
 
 /**
  * 注册 before_agent_start hook：
@@ -45,9 +46,12 @@ export function registerMemoryHook(pi: ExtensionAPI): void {
 			const injection = resolveMemoryInjection(cwd);
 			const parts = [memoryPrompt];
 			if (injection) parts.push(injection);
-			return {
-				systemPrompt: `${event.systemPrompt}\n\n${parts.join("\n\n")}`,
-			};
+			// 单通道：段注入写 sections.memory 键（core 自动包装 <memory> 标签），
+			// 不读/不返回 systemPrompt（INV-12；sections 防御式补齐仅为健壮性，core 传入时恒存在）
+			const opts = (event.systemPromptOptions ??= {} as BeforeAgentStartEvent["systemPromptOptions"]);
+			const sections = (opts.sections ??= {});
+			sections["memory"] = parts.join("\n\n");
+			return {};
 		},
 	);
 
@@ -66,10 +70,7 @@ export function registerMemoryHook(pi: ExtensionAPI): void {
 				const enabled = sub === "on";
 				const { config, errors } = setInjectionConfig({ enabled });
 				if (errors.length > 0) {
-					const current = loadInjectionConfig(process.cwd()); // 热读：写入未生效，显示当前值
-					notify(
-						`❌ memoryInjection.enabled 写入失败：${errors.map((e) => e.description).join("；")}\n当前生效值：memoryInjection.enabled = ${current.enabled}`,
-					);
+					notifyWriteFailure(notify, "memoryInjection.enabled", errors, () => loadInjectionConfig(process.cwd()).enabled);
 					return;
 				}
 				notify(

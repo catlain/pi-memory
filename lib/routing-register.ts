@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { contentBlocksOf } from "./msg-shapes";
 import { MemoryRouter, loadConfig, setRoutingConfig } from "./routing";
+import { notifyWriteFailure } from "./settings-notify";
 
 const DUMP_PATH = join(homedir(), ".pi/agent/logs/memory-routing-events.jsonl");
 
@@ -82,10 +83,7 @@ export function registerRouting(pi: ExtensionAPI): void {
 				const enabled = sub === "on";
 				const { config: updated, errors } = setRoutingConfig({ enabled });
 				if (errors.length > 0) {
-					const c = loadConfig(process.cwd()); // 热读：写入未落盘，显示当前生效值（D8：不回填内存态）
-					notify(
-						`❌ memoryRouting.enabled 写入失败：${errors.map((e) => e.description).join("；")}\n当前生效值：memoryRouting.enabled = ${c.enabled}`,
-					);
+					notifyWriteFailure(notify, "memoryRouting.enabled", errors, () => loadConfig(process.cwd()).enabled);
 					return;
 				}
 				router.setConfig(updated);
@@ -96,13 +94,10 @@ export function registerRouting(pi: ExtensionAPI): void {
 			if (Number.isFinite(n) && n >= 200 && n <= 20000) {
 				const { config: updated, errors } = setRoutingConfig({ batchChars: n });
 				if (errors.length > 0) {
-					const c = loadConfig(process.cwd()); // 热读：写入未落盘，显示当前生效值（D8：不回填内存态）
-					notify(
-						`❌ memoryRouting.batchChars 写入失败：${errors.map((e) => e.description).join("；")}\n当前生效值：memoryRouting.batchChars = ${c.batchChars}`,
-					);
+					notifyWriteFailure(notify, "memoryRouting.batchChars", errors, () => loadConfig(process.cwd()).batchChars);
 					return;
 				}
-				router.config = updated;
+				router.setConfig(updated); // 与 on/off 分支同通道（W4：统一走 setConfig 防御浅拷贝，不再裸赋值字段）
 				notify(`✅ memoryRouting.batchChars = ${updated.batchChars}（已持久化 settings.json）`);
 				return;
 			}

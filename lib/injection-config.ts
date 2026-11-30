@@ -5,7 +5,7 @@ import {
 	type PatchBackupResult,
 } from "@pi-atelier/shared-utils";
 
-// type alias 而非 interface：patchSettingsSectionWithBackup 泛型约束 T extends Record<string, unknown>，interface 无隐式 index signature 不满足约束
+// type alias（历史选择）：shared-utils ≥1.6.1 泛型约束已放宽为 T extends object，interface/type alias 皆可，本处保持 type alias（等价）
 export type InjectionConfig = {
 	/** 记忆注入开关（默认 true = before_agent_start 拼记忆段；false = 本次 run 不改写提示词） */
 	enabled: boolean;
