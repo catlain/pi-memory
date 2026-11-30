@@ -66,11 +66,18 @@ async function registerOnPi(): Promise<ReturnType<typeof vi.fn>> {
 	return on;
 }
 
-/** 注册 + 以默认 event 触发 handler，返回结果（仅注册成功的用例使用） */
-async function runRegistered(systemPrompt: string): Promise<any> {
+/** 注册 + 以默认 event 触发 handler，返回 { result, event }（sections 写入断言需要 event 引用） */
+async function runRegistered(systemPrompt = "base"): Promise<{ result: any; event: any }> {
 	const on = await registerOnPi();
 	const handler = on.mock.calls[0][1] as (event: any, ctx: any) => Promise<unknown>;
-	return handler({ systemPrompt, systemPromptOptions: { cwd: "/tmp" } }, ctx);
+	const event: any = { systemPrompt, systemPromptOptions: { cwd: "/tmp", sections: {} } };
+	const result = await handler(event, ctx);
+	return { result, event };
+}
+
+/** 单通道断言样板：返回值不含 systemPrompt 键（INV-12） */
+function expectNoSystemPromptKey(result: unknown) {
+	expect(result ?? {}).not.toHaveProperty("systemPrompt");
 }
 
 describe("registerMemoryHook", () => {
@@ -125,60 +132,59 @@ describe("registerMemoryHook", () => {
 		expect(on).not.toHaveBeenCalled();
 	});
 
-	it("注册的 handler 正确拼接 systemPrompt", async () => {
+	it("注册的 handler 写入 sections.memory 段（单通道）", async () => {
 		mockMemoryFiles("# Memory\n\n记忆说明文本。", null);
-		const result = await runRegistered("原始 system prompt");
-		expect(result.systemPrompt).toContain("原始 system prompt");
-		expect(result.systemPrompt).toContain("# Memory");
-		expect(result.systemPrompt).toContain("\n\n");
+		const { result, event } = await runRegistered("原始 system prompt");
+		const block = event.systemPromptOptions.sections.memory as string;
+		expect(block).toContain("# Memory");
+		expect(block).toContain("\n\n");
+		expectNoSystemPromptKey(result);
 	});
 
 	it("handler 使用 event.systemPromptOptions.cwd", async () => {
 		mockMemoryFiles("# Memory\n\n记忆说明。", null);
 		const on = await registerOnPi();
 		const handler = on.mock.calls[0][1] as (event: any, ctx: any) => Promise<unknown>;
-		const result = (await handler(
-			{ systemPrompt: "prompt", systemPromptOptions: { cwd: "/custom/path" } },
-			ctx,
-		)) as any;
-		expect(result.systemPrompt).toBeTruthy();
+		const event: any = { systemPrompt: "prompt", systemPromptOptions: { cwd: "/custom/path", sections: {} } };
+		await handler(event, ctx);
+		expect(event.systemPromptOptions.sections.memory).toBeTruthy();
 	});
 
-	it("handler 在 systemPromptOptions 为空时用 process.cwd()", async () => {
+	it("handler 在 systemPromptOptions 为空时用 process.cwd()（防御式写入 sections）", async () => {
 		mockMemoryFiles("# Memory\n\n记忆说明。", null);
 		const on = await registerOnPi();
 		const handler = on.mock.calls[0][1] as (event: any, ctx: any) => Promise<unknown>;
-		const result = (await handler(
-			{ systemPrompt: "prompt", systemPromptOptions: {} as any },
-			ctx,
-		)) as any;
-		expect(result.systemPrompt).toBeTruthy();
+		const event: any = { systemPrompt: "prompt", systemPromptOptions: {} as any };
+		await handler(event, ctx);
+		expect(event.systemPromptOptions.sections.memory).toBeTruthy();
 	});
 
-	it("handler 在有记忆注入时正确拼接", async () => {
+	it("handler 在有记忆注入时写入 sections.memory（说明+索引）", async () => {
 		// memory-prompt.md 和 MEMORY.md（L1/L2）都存在
 		mockMemoryFiles("# Memory\n说明", "# 记忆索引\n内容");
-		const result = await runRegistered("base");
-		expect(result.systemPrompt).toContain("base");
-		expect(result.systemPrompt).toContain("# Memory");
-		expect(result.systemPrompt).toContain("# 记忆索引");
+		const { result, event } = await runRegistered("base");
+		const block = event.systemPromptOptions.sections.memory as string;
+		expect(block).toContain("# Memory");
+		expect(block).toContain("# 记忆索引");
+		expectNoSystemPromptKey(result);
 	});
 
 	it("memoryInjection.enabled=false（off）时 handler 返回严格 {}，不含 systemPrompt 键", async () => {
 		// off 早退在 resolveMemoryInjection 之前：即使记忆文件可读也整段不注入（D4）
 		mockMemoryFiles("# Memory\n\n记忆说明文本。", "# 记忆索引\n内容");
 		(settingsStore as any).memoryInjection = { enabled: false };
-		const result = await runRegistered("base");
+		const { result } = await runRegistered("base");
 		expect(result).toEqual({});
 		expect("systemPrompt" in (result as object)).toBe(false);
 	});
 
-	it("memoryInjection.enabled=true（on）时返回以 event.systemPrompt 开头且含记忆段的 systemPrompt", async () => {
+	it("memoryInjection.enabled=true（on）时 sections.memory 以记忆说明开头且含索引段", async () => {
 		mockMemoryFiles("# Memory\n说明", "# 记忆索引\n内容");
-		const result = await runRegistered("base");
-		expect(result.systemPrompt.startsWith("base")).toBe(true);
-		expect(result.systemPrompt).toContain("# Memory");
-		expect(result.systemPrompt).toContain("# 记忆索引");
+		const { result, event } = await runRegistered("base");
+		const block = event.systemPromptOptions.sections.memory as string;
+		expect(block.startsWith("# Memory")).toBe(true);
+		expect(block).toContain("# 记忆索引");
+		expectNoSystemPromptKey(result);
 	});
 
 	it("配置读取抛异常时 fail-open：照常注入（D6 第①层 try/catch 兜底）", async () => {
@@ -187,8 +193,8 @@ describe("registerMemoryHook", () => {
 		getEffectiveMock.mockImplementationOnce(() => {
 			throw new SyntaxError("Unexpected token i in JSON");
 		});
-		const result = await runRegistered("base");
-		expect(result.systemPrompt.startsWith("base")).toBe(true);
-		expect(result.systemPrompt).toContain("# 记忆索引");
+		const { result, event } = await runRegistered("base");
+		expect(event.systemPromptOptions.sections.memory).toContain("# 记忆索引");
+		expectNoSystemPromptKey(result);
 	});
 });
