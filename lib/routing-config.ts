@@ -1,6 +1,12 @@
-import { getEffectiveConfig, patchSettingsSection } from "@pi-atelier/shared-utils";
+import {
+	getEffectiveConfig,
+	patchSettingsSectionWithBackup,
+	SETTINGS_PATH,
+	type PatchBackupResult,
+} from "@pi-atelier/shared-utils";
 
-export interface RoutingConfig {
+// type alias 而非 interface：patchSettingsSectionWithBackup 泛型约束 T extends Record<string, unknown>，interface 无隐式 index signature 不满足约束
+export type RoutingConfig = {
 	enabled: boolean;
 	/** 批量判定字符门槛（默认 5000，重工具流 ≈4-8 回合/判） */
 	batchChars: number;
@@ -19,8 +25,8 @@ export function loadConfig(cwd: string): RoutingConfig {
 	return { ...DEFAULTS, ...(r.config ?? {}) };
 }
 
-export function setRoutingConfig(patch: Partial<RoutingConfig>): RoutingConfig {
-	return patchSettingsSection<RoutingConfig>("memoryRouting", patch, DEFAULTS);
+export function setRoutingConfig(patch: Partial<RoutingConfig>): PatchBackupResult<RoutingConfig> {
+	return patchSettingsSectionWithBackup<RoutingConfig>("memoryRouting", patch, { ...DEFAULTS }, { settingsPath: SETTINGS_PATH });
 }
 
 export { DEFAULTS };

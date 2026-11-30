@@ -14,7 +14,7 @@ AI agent 的每次对话都是全新开始——不记得昨天讨论了什么�
 
 ```
 新会话启动
-  └─► 自动注入 MEMORY.md 索引到 system prompt
+  └─► 自动注入 MEMORY.md 索引到 system prompt（可经 /memory-inject 停用）
        │
        ▼
 Agent 需要记忆 → 调用 memory_index 查看已有
@@ -24,7 +24,7 @@ Agent 学到新东西 → 调用 memory_update 写入
 
 **核心机制**：
 - **文件即记忆**：每个 Markdown 文件是一条独立的知识记录
-- **自动索引**：每次写入后自动重建 `MEMORY.md` 索引，下次会话自动注入
+- **自动索引**：每次写入后自动重建 `MEMORY.md` 索引，下次会话自动注入（可经 `/memory-inject off` 停用）
 - **冲突检测**：写入时自动检查同主题/高关键词重叠的已有文件，防止碎片化
 - **两级存储**：全局记忆（跨项目通用知识）+ 项目记忆（架构决策、踩坑记录）
 
@@ -180,6 +180,8 @@ Markdown 格式，标题即主题描述：
 
 每次新会话启动时，`before_agent_start` hook 会自动将 `MEMORY.md` 索引注入到 system prompt 中。Agent 看到索引后，可以用 `read` 工具读取具体文件内容。
 
+注入可通过 `/memory-inject on|off|status` 整体停用/恢复：开关持久化到全局 `settings.json` 的 `memoryInjection.enabled`（默认开启，写入带锁 + 自动备份）。停用从下一次 run 起生效，无需重启 pi，其他已存活会话同样即时感知；off 时说明段与 L1/L2 两张索引表整段不注入，`memory_index` / `memory_update` 工具与记忆按需路由提醒不受影响。
+
 注入有限制：
 - 最大 200 行
 - 最大 25KB
@@ -223,7 +225,7 @@ extensions/memory/
 ├── memory-prompt.md         # 注入说明文本（告诉 AI 怎么用记忆）
 ├── lib/
 │   ├── types.ts             # 常量（目录路径、限制阈值）
-│   ├── memory-hook.ts       # before_agent_start hook 注册
+│   ├── memory-hook.ts       # before_agent_start hook 注册 + /memory-inject 注入开关
 │   ├── memory-inject.ts     # 读取 MEMORY.md → 生成注入文本
 │   ├── writer.ts            # 文件写入 + 索引重建
 │   └── conflict-detect.ts   # 同主题/关键词重叠检测
@@ -247,6 +249,7 @@ extensions/memory/
 ```
 
 - `/memory-routing` — 查看当前配置；`/memory-routing 1500` 改字符阈值（200–20000）；`on/off` 开关（N/on/off 持久化 settings.json，与生态 /aging-config 同形态；读仍三层合并支持项目级覆盖）
+- `/memory-inject on|off|status` — 记忆索引注入开关：停用/恢复每轮自动注入的 MEMORY.md 索引与说明段（持久化 `memoryInjection.enabled`，默认开启；每 run 热读，下次请求生效，无需重启）。与 /memory-routing 区别：路由判定开关 ≠ 注入开关
 - 防护：白名单容错匹配（幻觉路径丢弃，max 3）、sha1 幂等、fail-open、已读剔除、已提醒未读标注自降权
 - 判定日志：`~/.pi/agent/logs/memory-routing-llmjudge.log`
 

@@ -3,22 +3,24 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { judgeMock, emitMock, notifyMock, patchSectionMock, settingsStore } = vi.hoisted(() => ({
+const { judgeMock, emitMock, notifyMock, patchWithBackupMock, settingsStore } = vi.hoisted(() => ({
 	judgeMock: vi.fn(),
 	emitMock: vi.fn(),
 	notifyMock: vi.fn(),
-	patchSectionMock: vi.fn(),
+	patchWithBackupMock: vi.fn(),
 	// 模拟磁盘 settings：patch 写入 → loadConfig 热读回看（读写对称）
 	settingsStore: { enabled: true, batchChars: 50, includeSpecs: true, judgeModel: "" } as Record<string, unknown>,
 }));
 
 vi.mock("@pi-atelier/shared-utils", () => ({
 	getEffectiveConfig: () => ({ config: { ...settingsStore } }),
-	patchSettingsSection: patchSectionMock,
+	patchSettingsSectionWithBackup: patchWithBackupMock,
+	SETTINGS_PATH: "/mock/global/settings.json",
 }));
-patchSectionMock.mockImplementation((_section: string, patch: Record<string, unknown>) => {
+// 读写对称：写盘成功时 errors 恒空 + backupPath（PatchBackupResult 契约，D8）
+patchWithBackupMock.mockImplementation((_section: string, patch: Record<string, unknown>) => {
 	Object.assign(settingsStore, patch);
-	return { ...settingsStore } as any;
+	return { config: { ...settingsStore }, errors: [], backupPath: undefined };
 });
 
 vi.mock("@pi-atelier/shared-utils/judge", () => ({

@@ -2,9 +2,31 @@
  * index.ts 测试 — 工具注册
  *
  * 验证 memoryToolsExtension 正确注册两个工具（memory_index / memory_update）。
+ *
+ * shared-utils 整体 mock：registerRouting 注册期 loadConfig → getEffectiveConfig
+ * 走真实现会环境耦合真全局 settings.json（测试不纯净且有隐式外部依赖），
+ * 替换为受控 settingsStore 按 section 取值。
  */
 
 import { describe, expect, it, vi } from "vitest";
+
+// ── Mock @pi-atelier/shared-utils（消除对全局 settings.json 的环境耦合）──
+
+const { settingsStore } = vi.hoisted(() => ({
+	// 模拟全局 settings.json 按 section 存储；覆盖 registerRouting 注册期 loadConfig 所需字段
+	settingsStore: {
+		memoryRouting: { enabled: true, batchChars: 50, includeSpecs: true, judgeModel: "" },
+		memoryInjection: { enabled: true },
+	} as Record<string, unknown>,
+}));
+
+vi.mock("@pi-atelier/shared-utils", () => ({
+	getEffectiveConfig: (section: string) => ({
+		config: { ...((settingsStore as Record<string, Record<string, unknown>>)[section] ?? {}) },
+	}),
+	patchSettingsSectionWithBackup: vi.fn(),
+	SETTINGS_PATH: "/mock/global/settings.json",
+}));
 
 describe("工具注册", () => {
 	it("注册 memory_index 和 memory_update 两个工具", async () => {

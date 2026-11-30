@@ -80,14 +80,28 @@ export function registerRouting(pi: ExtensionAPI): void {
 			}
 			if (sub === "on" || sub === "off") {
 				const enabled = sub === "on";
-				const updated = setRoutingConfig({ enabled });
+				const { config: updated, errors } = setRoutingConfig({ enabled });
+				if (errors.length > 0) {
+					const c = loadConfig(process.cwd()); // 热读：写入未落盘，显示当前生效值（D8：不回填内存态）
+					notify(
+						`❌ memoryRouting.enabled 写入失败：${errors.map((e) => e.description).join("；")}\n当前生效值：memoryRouting.enabled = ${c.enabled}`,
+					);
+					return;
+				}
 				router.setConfig(updated);
 				notify(`✅ memoryRouting.enabled = ${updated.enabled}（已持久化 settings.json）`);
 				return;
 			}
 			const n = Number.parseInt(sub, 10);
 			if (Number.isFinite(n) && n >= 200 && n <= 20000) {
-				const updated = setRoutingConfig({ batchChars: n });
+				const { config: updated, errors } = setRoutingConfig({ batchChars: n });
+				if (errors.length > 0) {
+					const c = loadConfig(process.cwd()); // 热读：写入未落盘，显示当前生效值（D8：不回填内存态）
+					notify(
+						`❌ memoryRouting.batchChars 写入失败：${errors.map((e) => e.description).join("；")}\n当前生效值：memoryRouting.batchChars = ${c.batchChars}`,
+					);
+					return;
+				}
 				router.config = updated;
 				notify(`✅ memoryRouting.batchChars = ${updated.batchChars}（已持久化 settings.json）`);
 				return;

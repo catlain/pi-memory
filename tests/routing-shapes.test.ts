@@ -7,9 +7,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { contentBlocksOf, roleOf } from "../lib/msg-shapes";
 
-const { emitMock, patchSectionMock, settingsStore, appendMock } = vi.hoisted(() => ({
+const { emitMock, patchWithBackupMock, settingsStore, appendMock } = vi.hoisted(() => ({
 	emitMock: vi.fn(),
-	patchSectionMock: vi.fn(),
+	patchWithBackupMock: vi.fn(),
 	settingsStore: { settings: { enabled: true, batchChars: 50, includeSpecs: true, judgeModel: "" } as Record<string, unknown> },
 	appendMock: vi.fn(),
 }));
@@ -18,8 +18,14 @@ vi.mock("node:fs", () => ({ appendFileSync: appendMock }));
 
 vi.mock("@pi-atelier/shared-utils", () => ({
 	getEffectiveConfig: () => ({ config: { ...settingsStore.settings } }),
-	patchSettingsSection: (patchSectionMock as unknown as (s: string, p: Record<string, unknown>, d?: unknown) => unknown),
+	patchSettingsSectionWithBackup: patchWithBackupMock,
+	SETTINGS_PATH: "/mock/global/settings.json",
 }));
+// 读写对称：写盘成功时 errors 恒空 + backupPath（PatchBackupResult 契约，D8）
+patchWithBackupMock.mockImplementation((_section: string, patch: Record<string, unknown>) => {
+	Object.assign(settingsStore.settings, patch);
+	return { config: { ...settingsStore.settings }, errors: [], backupPath: undefined };
+});
 vi.mock("@pi-atelier/shared-utils/judge", () => ({
 	createJudge: () => ({ setContext: vi.fn(), judge: async () => null, resetContext: vi.fn() }),
 }));
