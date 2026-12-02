@@ -120,14 +120,13 @@ export function buildConflictMessage(
 	].join("\n");
 }
 
-/** 成功消息：✅ 动作 + 文件数提示三档（>SOFT ⚠️ / >HINT 💡 / 无）+ legacyHint（可 null） */
+/** 成功消息：✅ 动作 + 文件数提示三档（>SOFT ⚠️ / >HINT 💡 / 无） */
 export function buildSuccessMessage(opts: {
 	fileName: string;
 	contentLines: number;
 	effectiveScope: "L1" | "L2";
 	totalFiles: number;
 	isOverwrite: boolean;
-	legacyHint: string | null;
 }): string {
 	const action = opts.isOverwrite ? "覆盖" : "新建";
 	const totalWarning =
@@ -137,7 +136,7 @@ export function buildSuccessMessage(opts: {
 				? `\n💡 ${opts.effectiveScope} 记忆文件 ${opts.totalFiles} 个，注意控制数量`
 				: "";
 
-	return `✅ ${action}: ${opts.fileName} (${opts.contentLines} 行)${totalWarning}${opts.legacyHint ?? ""}`;
+	return `✅ ${action}: ${opts.fileName} (${opts.contentLines} 行)${totalWarning}`;
 }
 
 /** memory_update 编排入口：串联全部校验，通过后落盘并重建索引；消息文本与拆分前逐字一致 */
@@ -156,9 +155,9 @@ export function executeMemoryUpdate(
 
 	const filePath = path.join(targetDir, fileName);
 	const parsed = parseFileName(fileName);
-	// kw 段 facet 前缀校验（非法 facet/非法字符拒绝；全 legacy 放行+警告）
-	const kwCheck = checkKeywordFacets(parsed.keywords);
-	if (kwCheck.error) return reject(kwCheck.error);
+	// 写入侧校验（单源 checkKeywordFacets：三项升硬规则 + 非法 facet/字符拒绝；缺前缀一律拒绝——memory-write-guard D3）
+	const facetError = checkKeywordFacets(parsed);
+	if (facetError != null) return reject(facetError);
 	const isOverwrite = fs.existsSync(filePath);
 	const contentError = checkContentLimits(params.content);
 	if (contentError) return reject(contentError);
@@ -188,7 +187,6 @@ export function executeMemoryUpdate(
 					effectiveScope,
 					totalFiles,
 					isOverwrite,
-					legacyHint: kwCheck.legacyHint,
 				}),
 			},
 		],

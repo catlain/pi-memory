@@ -7,9 +7,10 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { checkFilenameRules, FACET_LIST, PREFIXISH } from "./filename-rules";
 import { scanMemoryDir } from "./memory-parser";
 import { MAX_FILE_LINES } from "./types";
-import { FACETS, facetOrigin } from "./word-entry";
+import { facetOrigin } from "./word-entry";
 
 /**
  * 全量重建 MEMORY.md 索引
@@ -70,29 +71,13 @@ export function checkLineCount(filePath: string): string | null {
 
 // ── kw 段 facet 校验（keyword-taxonomy 节 2 写入侧）─────────
 
-/** 受控五类清单（错误信息展示用） */
-const FACET_LIST = [...FACETS].join(" / ");
-
-/** 前缀样式探测：字母段 + `-`/`:` —— 识别「试图写 facet 前缀」的词形（受控与否再判） */
-const PREFIXISH = /^[A-Za-z][A-Za-z0-9]*[-:]/;
-
-/** 全 legacy 时追加在成功文本末尾的迁移指引（任务 2.1 指定文案） */
-const LEGACY_HINT =
-	"\n💡 已按 legacy 格式写入。建议 kw 采用 facet 前缀语法提升路由命中：" +
-	`文件名形 \`tech-duckdb\`、同义 \`domain-子代理=subagent\`（受控五类：${[...FACETS].join("/")}）`;
-
-/** kw 段 facet 校验结果 */
-export interface KwFacetCheck {
-	/** 拒绝原因（含改写指引）；非 null 时调用方不得落盘 */
-	error: string | null;
-	/** kw 全部无 facet 前缀时的 legacy 迁移提示；追加在成功文本末尾 */
-	legacyHint: string | null;
-}
+// FACET_LIST / PREFIXISH 已下沉 lib/filename-rules.ts（三项升硬规则与 facet 校验共用单源，memory-write-guard D3）；
+// KwFacetCheck 接口随 legacyHint 一并移除——checkKeywordFacets 返回 string | null（对齐 checkContentLimits 形状）。
 
 function facetError(kw: string, prefix: string): string {
 	return [
 		`❌ 关键词「${kw}」的 facet 前缀「${prefix}」不在受控五类：${FACET_LIST}。`,
-		"请改写为受控 facet 前缀（文件名形 `facet-主词`，同义 `facet-主词=同义`），或改用无前缀 legacy 词后重试。",
+		"请改写为受控 facet 前缀（文件名形 `facet-主词`，同义 `facet-主词=同义`）后重试。",
 		"注意：`:` 与 `|` 在文件名中非法（NTFS 拒绝写入或 ADS 静默丢失），facet 前缀请用 `-` 形。",
 	].join("\n");
 }
@@ -105,34 +90,37 @@ function charError(kw: string, ch: string): string {
 }
 
 /**
- * 校验 fileName kw 段的 facet 前缀（memory_update 写入侧，挂点在 parseFileName 之后、写盘前）：
- * - 非受控 facet 前缀（`foo:bar` / `foo-bar`）→ error 非空（拒绝落盘，列受控五类）
- * - kw 段含 `|` 或 `:`（文件名载体非法）→ error 非空
- * - 全部无 facet 前缀 → 放行 + legacyHint（迁移指引）
+ * 校验 fileName 的 topic 与 kw 段（memory_update / memory_rename 写路径共用单源，挂点在 parseFileName 之后、写盘前）：
+ * - 三项升硬规则（filename-rules.ts 单源：kw > 5 / kw 任一条目缺 facet 前缀逐条判定 / topic 含非 ASCII）→ 非 null 拒绝落盘
+ * - 非受控 facet 前缀（`foo:bar` / `foo-bar`）→ 非 null（拒绝落盘，列受控五类）
+ * - kw 段含 `|` 或 `:`（文件名载体非法）→ 非 null
  * - 同 facet 同义带前缀（`domain-子代理=domain-sub`）→ 剥前缀容错放行（节 1 既定行为）
+ *
+ * 升硬（memory-write-guard D3）：legacy 缺前缀「警告放行」已废除——缺前缀一律拒绝；
+ * 读侧 legacy 回退不受影响（存量旧名文件仍可被词表解析）。
  */
-export function checkKeywordFacets(keywords: string[]): KwFacetCheck {
-	let hasFacet = false;
-	for (const raw of keywords) {
+export function checkKeywordFacets(
+	parsed: { topic: string; keywords: string[] },
+): string | null {
+	for (const raw of parsed.keywords) {
 		const kw = raw.trim();
 		if (!kw) continue;
-		if (kw.includes("|")) return { error: charError(kw, "|"), legacyHint: null };
+		if (kw.includes("|")) return charError(kw, "|");
 		if (kw.includes(":")) {
 			if (facetOrigin(kw) === "frontmatter")
-				return { error: charError(kw, ":"), legacyHint: null }; // 受控前缀+`:` → 改用文件名形
+				return charError(kw, ":"); // 受控前缀+`:` → 改用文件名形
 			const m = kw.match(PREFIXISH);
-			if (m) return { error: facetError(kw, m[0].slice(0, -1)), legacyHint: null }; // `foo:bar` → 非法 facet
-			return { error: charError(kw, ":"), legacyHint: null }; // 无字母前缀样式的 `:` → 纯字符非法
+			if (m) return facetError(kw, m[0].slice(0, -1)); // `foo:bar` → 非法 facet
+			return charError(kw, ":"); // 无字母前缀样式的 `:` → 纯字符非法
 		}
 		const m = kw.match(PREFIXISH);
 		if (m) {
-			if (facetOrigin(kw) === "filename") {
-				hasFacet = true; // 受控 `-` 前缀 → 放行
-				continue;
-			}
-			return { error: facetError(kw, m[0].slice(0, -1)), legacyHint: null }; // `foo-bar` → 非法 facet
+			if (facetOrigin(kw) === "filename") continue; // 受控 `-` 前缀 → 放行
+			return facetError(kw, m[0].slice(0, -1)); // `foo-bar` → 非法 facet
 		}
 	}
-	const legacyHint = keywords.length > 0 && !hasFacet ? LEGACY_HINT : null;
-	return { error: null, legacyHint };
+
+	// 三项升硬规则后置编排：逐 kw facet/字符错先报（按 kw 顺序定位首个问题 kw），
+	// 结构性问题（kw 超量 / 缺前缀 / topic 非 ASCII）兜底——混合形态错误消息不漂移
+	return checkFilenameRules(parsed);
 }

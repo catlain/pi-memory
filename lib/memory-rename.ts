@@ -69,10 +69,10 @@ export async function executeMemoryRename(
 		);
 	}
 
-	// 4. to 文件名 kw 段过写入校验（单源 checkKeywordFacets，挂点 parseFileName 之后）
+	// 4. to 文件名过写入校验（单源 checkKeywordFacets：三项升硬规则 + facet/字符拒绝，挂点 parseFileName 之后）
 	const parsedTo = parseFileName(toT.fileName);
-	const facetCheck = checkKeywordFacets(parsedTo.keywords);
-	if (facetCheck.error != null) return reject(facetCheck.error);
+	const facetCheck = checkKeywordFacets(parsedTo);
+	if (facetCheck != null) return reject(facetCheck);
 
 	// 5. 对 to 冲突检测（写前阻断；冲突集豁免 from——to 取代 from，不构成双文件，否则 kw-only 改名被卡死）
 	const conflicts = detectConflicts(toDir, toT.fileName, parsedTo).filter(

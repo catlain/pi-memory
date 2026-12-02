@@ -62,14 +62,14 @@ describe("memory_update L1 scope", () => {
 		const execute = await getMemoryUpdate();
 		const result = await execute(
 			"id",
-			{ fileName: "l1-test--a.md", content: "# L1 Test\n内容", scope: "L1" },
+			{ fileName: "l1-test--tech-a.md", content: "# L1 Test\n内容", scope: "L1" },
 			undefined,
 			undefined,
 			{ cwd: "/tmp" },
 		);
 		expect(result.content[0].text).toContain("✅");
 
-		const l1File = path.join(TEST_AGENT_DIR, "memory", "l1-test--a.md");
+		const l1File = path.join(TEST_AGENT_DIR, "memory", "l1-test--tech-a.md");
 		expect(fs.existsSync(l1File)).toBe(true);
 		expect(fs.readFileSync(l1File, "utf-8")).toContain("L1 Test");
 
@@ -82,7 +82,7 @@ describe("memory_update L1 scope", () => {
 		const execute = await getMemoryUpdate();
 		await execute(
 			"id",
-			{ fileName: "exist--b.md", content: "# Old\n旧", scope: "L1" },
+			{ fileName: "exist--tech-b.md", content: "# Old\n旧", scope: "L1" },
 			undefined,
 			undefined,
 			{ cwd: "/tmp" },
@@ -91,14 +91,14 @@ describe("memory_update L1 scope", () => {
 		// 覆盖
 		const result = await execute(
 			"id",
-			{ fileName: "exist--b.md", content: "# Updated\n新", scope: "L1" },
+			{ fileName: "exist--tech-b.md", content: "# Updated\n新", scope: "L1" },
 			undefined,
 			undefined,
 			{ cwd: "/tmp" },
 		);
 		expect(result.content[0].text).toContain("覆盖");
 		const content = fs.readFileSync(
-			path.join(TEST_AGENT_DIR, "memory", "exist--b.md"),
+			path.join(TEST_AGENT_DIR, "memory", "exist--tech-b.md"),
 			"utf-8",
 		);
 		expect(content).toContain("Updated");
