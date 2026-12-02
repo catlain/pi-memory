@@ -9,3 +9,5 @@
 需要具体记忆内容时：`read .pi/memory/{文件名}`（项目）或 `read ~/.pi/agent/memory/{文件名}`（全局）。
 
 记忆可能过期，引用函数/路径前先验证是否还存在。
+
+索引文件位置：L1 索引位于 agent 根 `~/.pi/agent/MEMORY.md`，L2 索引位于项目 `.pi/memory/MEMORY.md`。两层布局不同构：L1 索引在 agent 根而非记忆目录内，L2 索引与记忆文件同目录，勿从 L2 目录模式外推 L1 路径。
