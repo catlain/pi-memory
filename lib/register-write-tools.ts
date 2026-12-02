@@ -25,7 +25,8 @@ export function registerWriteTools(pi: ExtensionAPI): void {
 		label: "Memory Edit",
 		description: [
 			"局部编辑既有记忆文件的内容（oldText 须唯一精确命中，缺失/非唯一一律拒绝，不做模糊匹配）。",
-			"不改变文件名、不触发索引重建（文件名未变则索引不受影响）。",
+			"目标须为 L1/L2 记忆目录内的记忆文件；索引文件 MEMORY.md 不可编辑（自动生成的索引，非记忆内容）。",
+			"只改内容不改文件名，不触发索引重建（文件名未变则索引不受影响）。",
 			"用于修正正文/描述行的错漏或过时表述；新建记忆用 memory_update，全量重写也用 memory_update。",
 		].join("\n"),
 		promptSnippet: "局部编辑记忆文件内容",
@@ -52,7 +53,7 @@ export function registerWriteTools(pi: ExtensionAPI): void {
 		label: "Memory Delete",
 		description: [
 			"删除记忆文件并同步重建 MEMORY.md 索引。",
-			"索引文件 MEMORY.md 本身不可删除（它是自动生成的索引，非记忆内容）。",
+			"目标须为 L1/L2 记忆目录内的记忆文件；索引文件 MEMORY.md 本身不可删除（自动生成的索引，非记忆内容）。",
 		].join("\n"),
 		promptSnippet: "删除记忆文件并同步索引",
 		parameters: Type.Object({
@@ -73,8 +74,9 @@ export function registerWriteTools(pi: ExtensionAPI): void {
 		label: "Memory Rename",
 		description: [
 			"重命名记忆文件（同层 L1→L1 / L2→L2；跨层重组请用 memory_delete + memory_update）。",
-			"新文件名须为 topic--kw1,kw2.md 格式，kw 推荐受控五类 facet 前缀（tech-/domain-/entity-/pitfall-/pattern-），过写入校验（非法 facet/字符拒绝）。",
+			"新文件名须为 topic--kw1,kw2.md 格式：topic 为英文短标识（非 ASCII 拒绝）；kw 最多 5 条、每条必须带受控 facet 前缀（tech-技术栈 / domain-知识领域 / entity-项目专名 / behavior-操作行为 / pitfall-坑标记），缺前缀、非法 facet 或非法字符均拒绝。",
 			"文件名 kw 段是路由词表唯一真相源（ADR-045），改名即改词表。与既有文件同 topic 冲突则拒绝并提示合并或删除。",
+			"索引位置：L1 索引在 agent 根 ~/.pi/agent/MEMORY.md，L2 索引在项目 .pi/memory/MEMORY.md（两层布局不同构，勿从 L2 外推 L1）；改名后索引自动同步。",
 		].join("\n"),
 		promptSnippet: "重命名记忆文件（同层）",
 		parameters: Type.Object({

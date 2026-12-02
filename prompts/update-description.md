@@ -6,14 +6,29 @@
 3. 确认文件名符合格式规范（见下方）
 
 文件名格式：topic--kw1,kw2,kw3,kw4,kw5.md
-  - topic：英文短标识，代表记忆主题
-  - kw1~kw5：最多 5 个关键词，用逗号分隔
-  - 例：guard_agent_end--guard,agent_end,git,提交,记忆更新.md
+  - topic：英文短标识，代表记忆主题（含非 ASCII 字符会拒绝写入）
+  - kw1~kw5：最多 5 个关键词条目，逗号分隔；每条必须带受控 facet 前缀，缺前缀拒绝写入
+  - facet 受控五类（按「词指称什么」归类，互斥不重叠）：
+    - tech- 技术栈名（如 vitest / npm）
+    - domain- 知识领域（如 记忆路由 / 飞书网关）
+    - entity- 项目组件专名（如 pi-memory / shared-utils）——匹配只认全等，前缀相似不构成同一实体（pi-memory ≠ pi-context-manager）
+    - behavior- 操作行为（如 发版 / 提交 / 持久化）
+    - pitfall- 坑标记（如 竞态 / 静默失败）
+  - 同义记法：文件名 kw 段用 `=`（如 tech-npm=vitest）；frontmatter keywords 用 `|`（如 "tech:npm|vitest"），两载体同义等价
+  - 例：git-commit-guard--tech-git,behavior-提交,pitfall-竞态.md
 
 规范：
-1. 每个文件 1 个 topic，关键词最多 5 个
+1. 每个文件 1 个 topic，关键词最多 5 个（超量拒绝写入）
 2. 单文件上限 200 行，超过需拆分（工具会拒绝写入）
-3. 标题第二行写 关键词：`kw1` `kw2` ...
+3. 标题第二行建议写 关键词：`kw1` `kw2` ...（人读标注、可省略、不进词表——词表唯一真相源是文件名 kw 段）
+
+直接写入禁令与合法路径：
+- 禁止用 edit / write 工具直改记忆文件（shepherd 拦截规则已登记、当前停用观察期，启用前为纪律约束）——记忆文件的增删改一律走下列四工具，均带统一校验与索引同步：
+  - memory_update：新建 / 全量重写（写文件 + 更新索引一步完成）
+  - memory_edit：局部修改既有记忆正文（oldText 唯一精确替换）
+  - memory_delete：删除记忆文件（索引自动同步）
+  - memory_rename：重命名记忆文件（同层 L1/L2，索引自动同步）
+- 注：shepherd 记忆直写拦截规则（停用观察期）的规则说明字段指向本段。
 
 重复/冗余处理指引：
 - 同主题多文件（topic 相同或关键词 3+ 重叠）→ 合并为单文件
@@ -23,8 +38,8 @@
 - 记忆文件总数超过 80 个时 → 工具拒绝写入，必须先清理
 
 清理操作步骤（记忆文件过多时执行）：
-A. 同主题合并：read 所有同 topic/高关键词重叠的文件 → 整合为一份 → memory_update 覆盖 → 删除旧文件
-B. 废弃归档：过时结论被新文件取代 → 删除旧文件，更新 MEMORY.md 索引
+A. 同主题合并：read 所有同 topic/高关键词重叠的文件 → 整合为一份 → memory_update 覆盖 → memory_delete 删除多余旧文件
+B. 废弃归档：过时结论被新文件取代 → memory_delete 删除旧文件（索引自动同步）
 C. 超长拆分：>200 行的文件按子主题拆分为多文件，每文件独立 topic
 D. 索引同步：清理后用 read 验证 MEMORY.md 条目与实际文件一致
 
