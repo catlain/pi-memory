@@ -42,3 +42,17 @@ export function detectConflicts(
 	}
 	return results;
 }
+
+/**
+ * 冲突候选报告段（非阻断形态）——供 memory_edit 落盘后 surfaced 既有冲突
+ * （文件名未变，冲突集与编辑前相同；报告不拒绝）。与 detectConflicts 同文件单源。
+ */
+export function formatConflictReport(
+	conflicts: Array<{ name: string; reason: string }>,
+): string {
+	if (conflicts.length === 0) return "";
+	const conflictList = conflicts
+		.map((c) => `  - ${c.name} (${c.reason})`)
+		.join("\n");
+	return `\n\n⚠️ 语义冲突候选（编辑已落盘，仅报告不阻断，建议整理）：\n${conflictList}`;
+}

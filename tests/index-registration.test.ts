@@ -1,7 +1,9 @@
 /**
  * index.ts 测试 — 工具注册
  *
- * 验证 memoryToolsExtension 正确注册两个工具（memory_index / memory_update）。
+ * 验证 memoryToolsExtension 正确注册五个工具
+ * （memory_index / memory_update + 写入面三新工具 memory_edit / memory_delete / memory_rename，
+ *   注册逻辑下沉 lib/register-write-tools.ts）。
  *
  * shared-utils 整体 mock：registerRouting 注册期 loadConfig → getEffectiveConfig
  * 走真实现会环境耦合真全局 settings.json（测试不纯净且有隐式外部依赖），
@@ -29,7 +31,7 @@ vi.mock("@pi-atelier/shared-utils", () => ({
 }));
 
 describe("工具注册", () => {
-	it("注册 memory_index 和 memory_update 两个工具", async () => {
+	it("注册五个工具（memory_index / memory_update / memory_edit / memory_delete / memory_rename）", async () => {
 		const registerTool = vi.fn();
 		const on = vi.fn();
 		const mockPi = { registerTool, on, registerCommand: vi.fn() };
@@ -37,10 +39,13 @@ describe("工具注册", () => {
 		const mod = await import("../index");
 		mod.default(mockPi as any);
 
-		expect(registerTool).toHaveBeenCalledTimes(2);
+		expect(registerTool).toHaveBeenCalledTimes(5);
 		const names = registerTool.mock.calls.map((c: any[]) => c[0].name);
 		expect(names).toContain("memory_index");
 		expect(names).toContain("memory_update");
+		expect(names).toContain("memory_edit");
+		expect(names).toContain("memory_delete");
+		expect(names).toContain("memory_rename");
 	});
 
 	it("工具 description 为字符串", async () => {
@@ -76,5 +81,10 @@ describe("工具注册", () => {
 			(c: any[]) => c[0].name === "memory_update",
 		)![0];
 		expect(updateTool.parameters).toBeTruthy();
+
+		for (const name of ["memory_edit", "memory_delete", "memory_rename"]) {
+			const tool = registerTool.mock.calls.find((c: any[]) => c[0].name === name)![0];
+			expect(tool.parameters).toBeTruthy();
+		}
 	});
 });

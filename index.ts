@@ -1,9 +1,12 @@
 /**
- * Memory Tools — 记忆索引查询 + 写入
+ * Memory Tools — 记忆索引查询 + 写入面（五工具全部经 gateway）
  *
- * 提供两个工具供 AI 主动调用：
- *   - memory_index:  扫描记忆目录，返回结构化清单（从文件名解析 topic + keywords）
- *   - memory_update: 写文件 + 更新 MEMORY.md 索引（去重由 AI 判断）
+ * 提供五个工具供 AI 主动调用：
+ *   - memory_index:   扫描记忆目录，返回结构化清单（从文件名解析 topic + keywords）
+ *   - memory_update:  写文件 + 更新 MEMORY.md 索引（去重由 AI 判断）
+ *   - memory_edit:    局部编辑既有记忆（oldText 唯一精确替换，不动文件名/索引）
+ *   - memory_delete:  删除记忆文件 + 索引同步
+ *   - memory_rename:  重命名记忆文件（同层）+ facet 校验 + 冲突阻断 + 索引同步
  *
  * 记忆架构：
  *   L1  ~/.pi/agent/MEMORY.md + memory/*.md   ← 跨项目通用
@@ -22,6 +25,7 @@ import { executeMemoryUpdate } from "./lib/memory-update";
 import { AGENT_DIR, MAX_FILE_LINES } from "./lib/types";
 import { rebuildIndex } from "./lib/writer";
 import { registerRouting } from "./lib/routing-register";
+import { registerWriteTools } from "./lib/register-write-tools";
 
 export default function memoryToolsExtension(pi: ExtensionAPI) {
 	// ── before_agent_start: 注入记忆说明 + 索引到 systemPrompt ──
@@ -148,4 +152,7 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 			return executeMemoryUpdate(params, (ctx as any).cwd || process.cwd());
 		},
 	});
+
+	// ── memory_edit / memory_delete / memory_rename（写入面新工具，注册下沉）──
+	registerWriteTools(pi);
 }
