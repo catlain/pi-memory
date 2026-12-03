@@ -13,6 +13,7 @@ import {
 	MAX_FILE_LINES,
 	SOFT_FILE_LIMIT,
 } from "./types";
+import { formatConflictList, parseScope, reject } from "./tool-shared";
 import { checkKeywordFacets, rebuildIndex } from "./writer";
 
 /** 单文件内容字节上限（50KB） */
@@ -29,11 +30,6 @@ export interface MemoryUpdateParams {
 	fileName: string;
 	content: string;
 	scope?: "L1" | "L2";
-}
-
-/** 统一拒绝结果构造（既有工具结果形状） */
-function reject(text: string): MemoryToolResult {
-	return { content: [{ type: "text", text }], details: {} };
 }
 
 /** 目标解析：L1 → AGENT_DIR 下；L2 → {cwd}/.pi/memory 下 */
@@ -103,9 +99,7 @@ export function buildConflictMessage(
 	if (!fs.existsSync(targetDir)) return null;
 	const conflicts = detectConflicts(targetDir, fileName, parsed);
 	if (conflicts.length === 0) return null;
-	const conflictList = conflicts
-		.map((c) => `  - ${c.name} (${c.reason})`)
-		.join("\n");
+	const conflictList = formatConflictList(conflicts);
 	return [
 		`❌ 检测到相关记忆，拒绝写入。请先处理冲突：`,
 		``,
@@ -144,7 +138,7 @@ export function executeMemoryUpdate(
 	params: MemoryUpdateParams,
 	cwd: string,
 ): MemoryToolResult {
-	const effectiveScope: "L1" | "L2" = params.scope === "L1" ? "L1" : "L2";
+	const effectiveScope = parseScope(params.scope);
 	const { targetDir, indexPath } = resolveTargets(effectiveScope, cwd);
 
 	fs.mkdirSync(targetDir, { recursive: true });

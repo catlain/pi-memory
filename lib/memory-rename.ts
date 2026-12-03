@@ -9,7 +9,12 @@ import * as path from "node:path";
 import { detectConflicts } from "./conflict-detect";
 import { parseFileName } from "./memory-parser";
 import { resolveMemoryTarget } from "./memory-target";
-import { resolveTargets, type MemoryToolResult } from "./memory-update";
+import {
+	countMemoryFiles,
+	resolveTargets,
+	type MemoryToolResult,
+} from "./memory-update";
+import { formatConflictList, parseScope, reject } from "./tool-shared";
 import { checkKeywordFacets, rebuildIndex } from "./writer";
 
 /** memory_rename 工具入参（parameters schema 对应） */
@@ -22,11 +27,6 @@ export interface MemoryRenameParams {
 	toScope?: "L1" | "L2";
 }
 
-/** 统一拒绝结果构造（对齐 memory-update.ts 既有 reject 模式） */
-function reject(text: string): MemoryToolResult {
-	return { content: [{ type: "text", text }], details: {} };
-}
-
 /** 目录同一性：path.relative === "" 或大小写无关比较（禁 normalize + ===，pi-roadmap 判例） */
 export function isSameDir(a: string, b: string): boolean {
 	if (path.relative(a, b) === "") return true;
@@ -37,7 +37,7 @@ export async function executeMemoryRename(
 	params: MemoryRenameParams,
 	cwd: string,
 ): Promise<MemoryToolResult> {
-	const fromScope: "L1" | "L2" = params.scope === "L1" ? "L1" : "L2";
+	const fromScope = parseScope(params.scope);
 	const toScope: "L1" | "L2" =
 		params.toScope === "L1" || params.toScope === "L2" ? params.toScope : fromScope;
 
@@ -79,7 +79,7 @@ export async function executeMemoryRename(
 		(c) => c.name !== fromT.fileName,
 	);
 	if (conflicts.length > 0) {
-		const conflictList = conflicts.map((c) => `  - ${c.name} (${c.reason})`).join("\n");
+		const conflictList = formatConflictList(conflicts);
 		return reject(
 			`❌ 改名被拒绝（与既有文件语义冲突，原文件保持不变）：\n${conflictList}\n` +
 				"请改用合并（memory_update 整理内容后 memory_delete 冗余文件）或直接 memory_delete。",
@@ -90,7 +90,7 @@ export async function executeMemoryRename(
 	fs.renameSync(fromPath, toPath.replace(/\\/g, "/"));
 	const { indexPath } = resolveTargets(toScope, cwd);
 	rebuildIndex(toDir, indexPath, toScope);
-	const remaining = fs.readdirSync(toDir).filter((f) => f.endsWith(".md") && f !== "MEMORY.md").length;
+	const remaining = countMemoryFiles(toDir);
 
 	const text =
 		`✅ 已重命名: ${fromT.fileName} → ${toT.fileName} (${toScope})\n` +

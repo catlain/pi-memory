@@ -10,7 +10,12 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { resolveMemoryTarget } from "./memory-target";
-import { resolveTargets, type MemoryToolResult } from "./memory-update";
+import {
+	countMemoryFiles,
+	resolveTargets,
+	type MemoryToolResult,
+} from "./memory-update";
+import { parseScope, reject } from "./tool-shared";
 import { rebuildIndex } from "./writer";
 
 /** memory_delete 工具入参（parameters schema 对应） */
@@ -19,16 +24,11 @@ export interface MemoryDeleteParams {
 	scope?: "L1" | "L2";
 }
 
-/** 统一拒绝结果构造（对齐 memory-update.ts 既有 reject 模式） */
-function reject(text: string): MemoryToolResult {
-	return { content: [{ type: "text", text }], details: {} };
-}
-
 export async function executeMemoryDelete(
 	params: MemoryDeleteParams,
 	cwd: string,
 ): Promise<MemoryToolResult> {
-	const effectiveScope: "L1" | "L2" = params.scope === "L1" ? "L1" : "L2";
+	const effectiveScope = parseScope(params.scope);
 
 	// 1. 文件名安全校验（`..` / 路径分隔符 / MEMORY.md 排除）
 	const target = resolveMemoryTarget(params.fileName);
@@ -49,9 +49,7 @@ export async function executeMemoryDelete(
 
 	// 4. rebuildIndex 同步（删除即改冲突面所在目录清单，「索引===磁盘」覆盖写）
 	rebuildIndex(targetDir, indexPath, effectiveScope);
-	const remaining = fs
-		.readdirSync(targetDir)
-		.filter((f) => f.endsWith(".md") && f !== "MEMORY.md").length;
+	const remaining = countMemoryFiles(targetDir);
 
 	const text =
 		`✅ 已删除记忆: ${target.fileName} (共 ${lines} 行, ${effectiveScope})\n` +

@@ -16,6 +16,7 @@ import * as path from "node:path";
 import { detectConflicts, formatConflictReport } from "./conflict-detect";
 import { parseFileName } from "./memory-parser";
 import { resolveMemoryTarget } from "./memory-target";
+import { parseScope, reject } from "./tool-shared";
 import { resolveTargets, type MemoryToolResult } from "./memory-update";
 
 /** memory_edit 工具入参（parameters schema 对应） */
@@ -26,16 +27,11 @@ export interface MemoryEditParams {
 	scope?: "L1" | "L2";
 }
 
-/** 统一拒绝结果构造（对齐 memory-update.ts 既有 reject 模式） */
-function reject(text: string): MemoryToolResult {
-	return { content: [{ type: "text", text }], details: {} };
-}
-
 export async function executeMemoryEdit(
 	params: MemoryEditParams,
 	cwd: string,
 ): Promise<MemoryToolResult> {
-	const effectiveScope: "L1" | "L2" = params.scope === "L1" ? "L1" : "L2";
+	const effectiveScope = parseScope(params.scope);
 
 	// 1. oldText 非空校验
 	if (params.oldText == null || params.oldText === "") {

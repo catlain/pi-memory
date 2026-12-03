@@ -5,6 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseFileName } from "./memory-parser";
+import { formatConflictList } from "./tool-shared";
 
 /** 检测同目录中与目标文件存在 topic 或关键词重叠的文件 */
 export function detectConflicts(
@@ -51,8 +52,6 @@ export function formatConflictReport(
 	conflicts: Array<{ name: string; reason: string }>,
 ): string {
 	if (conflicts.length === 0) return "";
-	const conflictList = conflicts
-		.map((c) => `  - ${c.name} (${c.reason})`)
-		.join("\n");
+	const conflictList = formatConflictList(conflicts);
 	return `\n\n⚠️ 语义冲突候选（编辑已落盘，仅报告不阻断，建议整理）：\n${conflictList}`;
 }
