@@ -1,5 +1,5 @@
 /** routing-state：R33 重启清零修复——session 级状态持久化/恢复/过期清理 */
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,22 +51,32 @@ describe("routing-state 持久化", () => {
 });
 
 describe("MemoryRouter bindSession/persistState（R33）", () => {
+	// bindSession 无 stateDir 时读真实 HOME 的 .pi/agent/logs（routing-state.ts STATE_DIR 默认值），
+	// MemoryRouter(process.cwd()) 也以 cwd 为项目根 → 改显式临时目录（被测源码均接显式路径）。
+	let tmpRoot: string;
+	beforeAll(() => {
+		tmpRoot = mkdtempSync(join(tmpdir(), "routing-router-test-"));
+	});
+	afterAll(() => {
+		if (tmpRoot) rmSync(tmpRoot, { recursive: true, force: true });
+	});
+
 	it("未绑 sid 时 persistState no-op（不抛不写）", () => {
-		const r = new MemoryRouter(process.cwd(), { ...DEFAULTS });
+		const r = new MemoryRouter(tmpRoot, { ...DEFAULTS });
 		expect(() => r.persistState()).not.toThrow();
 	});
 
-	it("恢复语义：load 失败（默认目录无此 sid）→ 集合为空", () => {
-		const r = new MemoryRouter(process.cwd(), { ...DEFAULTS });
-		r.bindSession("sid-nonexistent-xyz");
+	it("恢复语义：load 失败（stateDir 无此 sid）→ 集合为空", () => {
+		const r = new MemoryRouter(tmpRoot, { ...DEFAULTS });
+		r.bindSession("sid-nonexistent-xyz", join(tmpRoot, "state-empty"));
 		expect(r.readTracker.snapshot()).toEqual([]);
 		expect(r.prompted.snapshot()).toEqual([]);
 	});
 
 	it("幂等：同 sid 重复 bind 不重复恢复", () => {
-		const r = new MemoryRouter(process.cwd(), { ...DEFAULTS });
-		r.bindSession("sid-idem");
-		r.bindSession("sid-idem");
+		const r = new MemoryRouter(tmpRoot, { ...DEFAULTS });
+		r.bindSession("sid-idem", join(tmpRoot, "state-idem"));
+		r.bindSession("sid-idem", join(tmpRoot, "state-idem"));
 		expect(r.prompted.size).toBe(0);
 	});
 
@@ -74,7 +84,7 @@ describe("MemoryRouter bindSession/persistState（R33）", () => {
 		const dir = tmpDir();
 		try {
 			saveRoutingState("sid-restore", { readPaths: ["/mem/x.md"], prompted: ["a--k1,k2"], ts: 1 }, dir);
-			const r = new MemoryRouter(process.cwd(), { ...DEFAULTS });
+			const r = new MemoryRouter(tmpRoot, { ...DEFAULTS });
 			r.bindSession("sid-restore", dir);
 			expect(r.readTracker.hasRead("/mem/x.md")).toBe(true);
 			expect(r.prompted.has("a--k1,k2")).toBe(true);
