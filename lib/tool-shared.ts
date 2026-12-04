@@ -6,9 +6,11 @@
  * - reject：拒绝结果构造，四工具逐字一致
  * - parseScope：层解析——显式 "L1" → L1，其余（缺省 / 非法）一律 L2
  * - formatConflictList：冲突候选列表 "  - name (reason)" 逐行，与 conflict-detect 同格式
+ * - getCwd：工具 execute 回调 cwd 单源（D2，含 process.cwd() 空串兜底）
  *
  * 对 memory-update.ts 仅 type-only 导入，运行时无环。
  */
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { MemoryToolResult } from "./memory-update";
 
 /** 记忆层：L1 全局 / L2 项目 */
@@ -29,4 +31,9 @@ export function formatConflictList(
 	conflicts: Array<{ name: string; reason: string }>,
 ): string {
 	return conflicts.map((c) => `  - ${c.name} (${c.reason})`).join("\n");
+}
+
+/** 工具 execute 回调 cwd 单源（D2）：ExtensionContext.cwd 必填，空串时 process.cwd() 兜底（与改前 cast 取 cwd 并兜底的表达式逐字节等价） */
+export function getCwd(ctx: ExtensionContext): string {
+	return ctx.cwd || process.cwd();
 }

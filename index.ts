@@ -26,6 +26,7 @@ import { AGENT_DIR, MAX_FILE_LINES } from "./lib/types";
 import { rebuildIndex } from "./lib/writer";
 import { registerRouting } from "./lib/routing-register";
 import { registerWriteTools } from "./lib/register-write-tools";
+import { getCwd } from "./lib/tool-shared";
 
 export default function memoryToolsExtension(pi: ExtensionAPI) {
 	// ── before_agent_start: 注入记忆说明 + 索引到 systemPrompt ──
@@ -62,7 +63,7 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 			_onUpdate,
 			ctx,
 		) {
-			const cwd = (ctx as any).cwd || process.cwd();
+			const cwd = getCwd(ctx);
 			const l1Dir = path.join(AGENT_DIR, "memory");
 			const l2Dir = path.join(cwd, ".pi", "memory");
 			const entries: MemoryEntry[] = [];
@@ -149,7 +150,7 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 			ctx,
 		) {
 			// 职责链（目标解析/校验/冲突检测/落盘/消息拼装）下沉至 lib/memory-update.ts（D2）
-			return executeMemoryUpdate(params, (ctx as any).cwd || process.cwd());
+			return executeMemoryUpdate(params, getCwd(ctx));
 		},
 	});
 

@@ -8,6 +8,7 @@ import { Type } from "@sinclair/typebox";
 import { executeMemoryDelete, type MemoryDeleteParams } from "./memory-delete";
 import { executeMemoryEdit, type MemoryEditParams } from "./memory-edit";
 import { executeMemoryRename, type MemoryRenameParams } from "./memory-rename";
+import { getCwd } from "./tool-shared";
 
 /** L1/L2 scope 字段 schema 复用（withDefault=false 用于 toScope——默认随 scope） */
 const scopeField = (description: string, withDefault = true) =>
@@ -43,7 +44,7 @@ export function registerWriteTools(pi: ExtensionAPI): void {
 		}),
 		async execute(_toolCallId, params: MemoryEditParams, _signal, _onUpdate, ctx) {
 			// 职责链（文件名安全/存在性/唯一替换/冲突报告）下沉至 lib/memory-edit.ts（D4）
-			return executeMemoryEdit(params, (ctx as any).cwd || process.cwd());
+			return executeMemoryEdit(params, getCwd(ctx));
 		},
 	});
 
@@ -64,7 +65,7 @@ export function registerWriteTools(pi: ExtensionAPI): void {
 		}),
 		async execute(_toolCallId, params: MemoryDeleteParams, _signal, _onUpdate, ctx) {
 			// 职责链（文件名安全/存在性/删除/rebuildIndex）下沉至 lib/memory-delete.ts（D4）
-			return executeMemoryDelete(params, (ctx as any).cwd || process.cwd());
+			return executeMemoryDelete(params, getCwd(ctx));
 		},
 	});
 
@@ -90,7 +91,7 @@ export function registerWriteTools(pi: ExtensionAPI): void {
 		}),
 		async execute(_toolCallId, params: MemoryRenameParams, _signal, _onUpdate, ctx) {
 			// 职责链（安全校验/同层限定/facet 校验/冲突阻断/改名/rebuildIndex）下沉至 lib/memory-rename.ts（D4）
-			return executeMemoryRename(params, (ctx as any).cwd || process.cwd());
+			return executeMemoryRename(params, getCwd(ctx));
 		},
 	});
 }

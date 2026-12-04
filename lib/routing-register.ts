@@ -25,6 +25,15 @@ function dumpEvent(hook: string, event: unknown): void {
 	}
 }
 
+/**
+ * D4：message_end 的 sessionManager 形状断言收口为窄化 helper（cast 集中单源，调用点零 cast）。
+ * 运行时行为与改前 `(ctx as {…}).sessionManager?.getSessionId?.()` 逐字节等价。
+ */
+function sessionSidOf(ctx: unknown): string | undefined {
+	if (typeof ctx !== "object" || ctx === null) return undefined;
+	return (ctx as { sessionManager?: { getSessionId?: () => string } }).sessionManager?.getSessionId?.();
+}
+
 export function registerRouting(pi: ExtensionAPI): void {
 	const cfg = loadConfig(process.cwd());
 	const router = new MemoryRouter(process.cwd(), cfg);
@@ -34,7 +43,7 @@ export function registerRouting(pi: ExtensionAPI): void {
 		if (ctx) {
 			router.setJudgeContext(ctx);
 			// R33：恢复同 sid 的已读/已推状态（幂等；message_end[assistant] 必先于首次 tool_result）
-			const sid = (ctx as { sessionManager?: { getSessionId?: () => string } }).sessionManager?.getSessionId?.();
+			const sid = sessionSidOf(ctx);
 			if (sid) router.bindSession(sid);
 		}
 		if (cfg.dumpEvents) dumpEvent("message_end", event);
@@ -66,8 +75,8 @@ export function registerRouting(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("memory-routing", {
-		handler: async (rawArgs: string, ctx: unknown) => {
-			const notify = (text: string) => (ctx as { ui?: { notify?: (t: string, l?: string) => void } }).ui?.notify?.(text, "info");
+		handler: async (rawArgs, ctx) => {
+			const notify = (text: string) => ctx.ui.notify(text, "info");
 			const sub = rawArgs.trim();
 			if (sub === "" || sub === "status") {
 				const c = loadConfig(process.cwd()); // 热读：显示全局层最新值（跨会话一致）

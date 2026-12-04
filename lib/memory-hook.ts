@@ -57,9 +57,8 @@ export function registerMemoryHook(pi: ExtensionAPI): void {
 
 	pi.registerCommand("memory-inject", {
 		description: "记忆索引注入开关（on | off | status）",
-		handler: async (rawArgs: string, ctx: unknown) => {
-			const notify = (text: string) =>
-				(ctx as { ui?: { notify?: (t: string, l?: string) => void } }).ui?.notify?.(text, "info");
+		handler: async (rawArgs, ctx) => {
+			const notify = (text: string) => ctx.ui.notify(text, "info");
 			const sub = rawArgs.trim();
 			if (sub === "" || sub === "status") {
 				const config = loadInjectionConfig(process.cwd()); // 热读：跨会话立即感知变更

@@ -1,5 +1,5 @@
 /**
- * writer.ts 测试 — 索引重建与行数检查
+ * writer.ts 测试 — 索引重建
  */
 
 import * as fs from "node:fs";
