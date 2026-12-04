@@ -69,13 +69,13 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 
 			if ((params.scope || "all") !== "L2") {
 				entries.push(...scanMemoryDir(l1Dir, "L1"));
-				// 顺便重建索引，修复手动删文件后的不一致
+				// memory_index 副作用：顺带重建索引，修复手动删文件导致的不一致
 				const l1IndexPath = path.join(AGENT_DIR, "MEMORY.md");
 				if (fs.existsSync(l1Dir)) rebuildIndex(l1Dir, l1IndexPath, "L1");
 			}
 			if ((params.scope || "all") !== "L1") {
 				entries.push(...scanMemoryDir(l2Dir, "L2"));
-				// 顺便重建索引，修复手动删文件后的不一致
+				// memory_index 副作用：顺带重建索引，修复手动删文件导致的不一致
 				const l2IndexPath = path.join(cwd, ".pi", "memory", "MEMORY.md");
 				if (fs.existsSync(l2Dir)) rebuildIndex(l2Dir, l2IndexPath, "L2");
 			}

@@ -118,7 +118,7 @@ export class MemoryRouter {
 		const batch = this.pool.takeBatch(this.config.batchChars);
 		if (!batch) return;
 		const narrative = batch.lines.join("\n");
-		const hash = sha1Lite(narrative);
+		const hash = fnv1aLite(narrative);
 		if (this.judgedBatches.has(hash)) return;
 		this.judgedBatches.add(hash);
 		if (this.judgedBatches.size > JUDGED_CAP) this.judgedBatches.clear();
@@ -188,8 +188,8 @@ export class MemoryRouter {
 	}
 }
 
-/** 轻量 sha1（幂等去重用，非安全场景） */
-function sha1Lite(s: string): string {
+/** FNV-1a 32位哈希（幂等去重用，非安全场景） */
+function fnv1aLite(s: string): string {
 	let h = 0x811c9dc5;
 	for (let i = 0; i < s.length; i++) {
 		h ^= s.charCodeAt(i);

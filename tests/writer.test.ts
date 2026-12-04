@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { checkLineCount, rebuildIndex } from "../lib/writer";
+import { rebuildIndex } from "../lib/writer";
 
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "memory-writer-test-"));
 const INDEX_PATH = path.join(TMP_DIR, "MEMORY.md");
@@ -83,27 +83,5 @@ describe("rebuildIndex", () => {
 		fs.writeFileSync(path.join(TMP_DIR, "test--a.md"), "# Test\n", "utf-8");
 		rebuildIndex(TMP_DIR, nestedPath, "L1");
 		expect(fs.existsSync(nestedPath)).toBe(true);
-	});
-});
-
-describe("checkLineCount", () => {
-	it("文件不存在返回 null", () => {
-		expect(checkLineCount("/nonexistent/file.md")).toBeNull();
-	});
-
-	it("正常行数返回 null", () => {
-		const fp = path.join(TMP_DIR, "normal.md");
-		fs.writeFileSync(fp, "line1\nline2\nline3\n", "utf-8");
-		expect(checkLineCount(fp)).toBeNull();
-	});
-
-	it("超限行数返回警告", () => {
-		const fp = path.join(TMP_DIR, "big.md");
-		// MAX_FILE_LINES 在 types.ts 中定义为 200
-		const lines = Array(201).fill("line content").join("\n");
-		fs.writeFileSync(fp, lines, "utf-8");
-		const warning = checkLineCount(fp);
-		expect(warning).toContain("超过 200 行");
-		expect(warning).toContain("201 行");
 	});
 });

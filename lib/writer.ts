@@ -9,7 +9,6 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { checkFilenameRules, FACET_LIST, PREFIXISH } from "./filename-rules";
 import { scanMemoryDir } from "./memory-parser";
-import { MAX_FILE_LINES } from "./types";
 import { facetOrigin } from "./word-entry";
 
 /**
@@ -57,16 +56,6 @@ export function rebuildIndex(
 
 	fs.mkdirSync(path.dirname(indexPath), { recursive: true });
 	fs.writeFileSync(indexPath, lines.join("\n"), "utf-8");
-}
-
-/** 检查文件行数是否超限，返回警告或 null */
-export function checkLineCount(filePath: string): string | null {
-	if (!fs.existsSync(filePath)) return null;
-	const lines = fs.readFileSync(filePath, "utf-8").split("\n").length;
-	if (lines > MAX_FILE_LINES) {
-		return `⚠️ ${filePath} 超过 ${MAX_FILE_LINES} 行（当前 ${lines} 行），请拆分`;
-	}
-	return null;
 }
 
 // ── kw 段 facet 校验（keyword-taxonomy 节 2 写入侧）─────────
