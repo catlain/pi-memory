@@ -5,11 +5,14 @@ import { appendFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { contentBlocksOf } from "./msg-shapes";
+import { contentBlocksOf, roleOf } from "./msg-shapes";
 import { MemoryRouter, loadConfig, setRoutingConfig } from "./routing";
 import { notifyWriteFailure } from "./settings-notify";
 
 const DUMP_PATH = join(homedir(), ".pi/agent/logs/memory-routing-events.jsonl");
+
+/** 用户输入 FIFO 上限：防无人消费膨胀，超限丢最旧（input 事件积累于 pendingUserInputs） */
+const INPUT_FIFO_CAP = 8;
 
 /** 抓真实事件形态进 fixture（settings memoryRouting.dumpEvents=true 启用；长文本截 300 字防膨胀） */
 function dumpEvent(hook: string, event: unknown): void {
@@ -38,6 +41,15 @@ export function registerRouting(pi: ExtensionAPI): void {
 	const cfg = loadConfig(process.cwd());
 	const router = new MemoryRouter(process.cwd(), cfg);
 	const pendingTools = new Map<string, { toolName: string; args: unknown }>();
+	// 用户输入 FIFO（与 pendingTools 同生命周期：registerRouting 闭包内）：input 事件记 { source, text }，message_end[user] 按队首配对
+	const pendingUserInputs: Array<{ source?: string; text?: string }> = [];
+
+	// 用户输入来源记录（input 是来源唯一权威；text 仅留诊断，配对只依赖时序不比对文本）
+	pi.on("input", async (event: unknown, _ctx: unknown) => {
+		const rec = event as { source?: string; text?: string } | undefined;
+		pendingUserInputs.push({ source: rec?.source, text: rec?.text });
+		if (pendingUserInputs.length > INPUT_FIFO_CAP) pendingUserInputs.shift(); // 防无人消费膨胀，超限丢最旧
+	});
 
 	pi.on("message_end", async (event: unknown, ctx: unknown) => {
 		if (ctx) {
@@ -47,6 +59,14 @@ export function registerRouting(pi: ExtensionAPI): void {
 			if (sid) router.bindSession(sid);
 		}
 		if (cfg.dumpEvents) dumpEvent("message_end", event);
+		if (roleOf(event) === "user") {
+			// 来源判别：input 队首配对，interactive/rpc 归真人放行入池（pool 内部分流为 [user] 行）；extension（slash 命令展开等注入）与未知态（直塞/回放，无 input 记录）不入池；无报错
+			const rec = pendingUserInputs.shift();
+			if (rec && (rec.source === "interactive" || rec.source === "rpc")) {
+				router.accumulate(event as { message?: { content?: unknown } });
+			}
+			return; // D5：user 消息只 accumulate 不触发（触发链不动，maybeTrigger 仍只在 assistant 消息上执行）
+		}
 		router.accumulate(event as { message?: { content?: unknown } });
 		// 同步判定（对齐 shepherd 归因猜测模式）：settle 前完成；含 toolCall = 工具循环中间，注入由下一次循环请求自然 drain，不走 settle 链路
 		const endOfTurn = !contentBlocksOf(event).some((b) => b?.type === "toolCall");

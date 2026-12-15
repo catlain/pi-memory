@@ -1,8 +1,8 @@
 /**
- * 信号池：三信号源（叙述 / 工具调用 / 工具报错）→ 行级缓冲 → 按字符阈值取批。
+ * 信号池：四信号源（叙述 / 工具调用 / 工具报错 / 用户信号）→ 行级缓冲 → 按字符阈值取批。
  * 纯状态机，不触 LLM；判定层（routing.ts）只消费 takeBatch()。
  */
-import { contentBlocksOf, roleOf } from "./msg-shapes";
+import { contentBlocksOf, roleOf, userTextsOf } from "./msg-shapes";
 
 /** 单信号行截断 */
 const LINE_CAP = 2000;
@@ -42,9 +42,13 @@ export class SignalPool {
 		return this.charCount;
 	}
 
-	/** message_end：叙述（text 块）+ 工具摘要（toolCall 块）入池。只收 assistant——toolResult 的 text 块是工具结果正文，入池即秒满门槛 */
+	/** message_end：叙述（text 块）+ 工具摘要（toolCall 块）入池；user 角色分流至 accumulateUser（真人来源判别在 routing-register），其余非 assistant 静默忽略——toolResult 的 text 块是工具结果正文，入池即秒满门槛 */
 	accumulate(event: unknown): void {
 		try {
+			if (roleOf(event) === "user") {
+				this.accumulateUser(event);
+				return;
+			}
 			if (roleOf(event) !== "assistant") return;
 			const blocks = contentBlocksOf(event) as Array<Record<string, unknown>>;
 			const lines: string[] = [];
@@ -55,6 +59,18 @@ export class SignalPool {
 					lines.push(`[tool] ${summarizeToolCall(b.name, b.arguments).slice(0, LINE_CAP)}`);
 				}
 			}
+			this.push(lines);
+		} catch {
+			/* 信号提取失败静默 */
+		}
+	}
+
+	/** message_end：真人 user 消息以 [user] 标记行入池（string content 整条一行；数组形态逐 text 块成行，image 块跳过）；截断沿既有 LINE_CAP + push 路径 */
+	accumulateUser(event: unknown): void {
+		try {
+			const lines = userTextsOf(event)
+				.filter((t) => t.trim())
+				.map((t) => `[user] ${t.slice(0, LINE_CAP)}`);
 			this.push(lines);
 		} catch {
 			/* 信号提取失败静默 */

@@ -11,3 +11,16 @@ export function contentBlocksOf(event: unknown): Array<{ type?: string }> {
 export function roleOf(event: unknown): string | undefined {
 	return (event as { message?: { role?: string } } | undefined)?.message?.role;
 }
+
+/** UserMessage text 提取：content 为 string 时整条返回；数组形态逐 text 块取文本，image 等其他块跳过 */
+export function userTextsOf(event: unknown): string[] {
+	const c = (event as { message?: { content?: unknown } } | undefined)?.message?.content;
+	if (typeof c === "string") return [c];
+	if (!Array.isArray(c)) return [];
+	const out: string[] = [];
+	for (const b of c) {
+		const blk = b as { type?: string; text?: unknown } | undefined;
+		if (blk?.type === "text" && typeof blk.text === "string") out.push(blk.text);
+	}
+	return out;
+}
