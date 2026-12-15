@@ -20,6 +20,7 @@ import * as path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { registerMemoryHook } from "./lib/memory-hook";
+import { auditSectionText } from "./lib/memory-dedup";
 import { type MemoryEntry, scanMemoryDir } from "./lib/memory-parser";
 import { executeMemoryUpdate } from "./lib/memory-update";
 import { AGENT_DIR, MAX_FILE_LINES } from "./lib/types";
@@ -27,6 +28,9 @@ import { rebuildIndex } from "./lib/writer";
 import { registerRouting } from "./lib/routing-register";
 import { registerWriteTools } from "./lib/register-write-tools";
 import { getCwd } from "./lib/tool-shared";
+
+/** 陈旧阈值（天）——天龄 ≥ STALE_DAYS 的行带 ⚠️（设计 D4；语义=维护天龄，非内容年龄；输出列头文案=「距上次写入（天）」） */
+const STALE_DAYS = 90;
 
 export default function memoryToolsExtension(pi: ExtensionAPI) {
 	// ── before_agent_start: 注入记忆说明 + 索引到 systemPrompt ──
@@ -42,7 +46,8 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 		description: [
 			"扫描并返回所有记忆文件的索引清单（L1 全局 + L2 项目）。",
 			"从文件名解析 topic 和关键词，返回结构化表格。",
-			"用于：了解已有记忆、判断重复、决定是否新建文件。",
+			"输出含「距上次写入（天）」列（距最近一次写入的整天天数，≥ 90 天标 ⚠️）与近重复审计段（同层共享关键词的文件对，只报不合）。",
+			"用于：了解已有记忆、判断重复、决定是否新建文件；查陈旧记忆、找近重复候选。",
 		].join("\n"),
 		promptSnippet: "列出所有记忆文件索引",
 		parameters: Type.Object({
@@ -67,15 +72,19 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 			const l1Dir = path.join(AGENT_DIR, "memory");
 			const l2Dir = path.join(cwd, ".pi", "memory");
 			const entries: MemoryEntry[] = [];
+			const l1Entries: MemoryEntry[] = [];
+			const l2Entries: MemoryEntry[] = [];
 
 			if ((params.scope || "all") !== "L2") {
-				entries.push(...scanMemoryDir(l1Dir, "L1"));
+				l1Entries.push(...scanMemoryDir(l1Dir, "L1"));
+				entries.push(...l1Entries);
 				// memory_index 副作用：顺带重建索引，修复手动删文件导致的不一致
 				const l1IndexPath = path.join(AGENT_DIR, "MEMORY.md");
 				if (fs.existsSync(l1Dir)) rebuildIndex(l1Dir, l1IndexPath, "L1");
 			}
 			if ((params.scope || "all") !== "L1") {
-				entries.push(...scanMemoryDir(l2Dir, "L2"));
+				l2Entries.push(...scanMemoryDir(l2Dir, "L2"));
+				entries.push(...l2Entries);
 				// memory_index 副作用：顺带重建索引，修复手动删文件导致的不一致
 				const l2IndexPath = path.join(cwd, ".pi", "memory", "MEMORY.md");
 				if (fs.existsSync(l2Dir)) rebuildIndex(l2Dir, l2IndexPath, "L2");
@@ -100,15 +109,32 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 					currentScope = e.scope;
 					const scopeDir = e.scope === "L1" ? l1Dir : l2Dir;
 					lines.push(`\n## ${e.scope} — ${scopeDir}\n`);
-					lines.push("| topic | keywords | 行数 | 描述 |");
-					lines.push("|-------|----------|------|------|");
+					lines.push("| topic | keywords | 行数 | 距上次写入（天） | 描述 |");
+					lines.push("|-------|----------|------|------|------|");
 				}
 				const topic = e.topic || e.name;
 				const kws = e.keywords.join(", ") || "";
 				const lineWarning = e.lines > MAX_FILE_LINES ? " ⚠️" : "";
+				let ageText = "-";
+				try {
+					const scopeDir = e.scope === "L1" ? l1Dir : l2Dir;
+					const mtimeMs = fs.statSync(path.join(scopeDir, e.file)).mtimeMs;
+					const ageDays = Math.floor((Date.now() - mtimeMs) / 86400000);
+					ageText = `${ageDays}${ageDays >= STALE_DAYS ? " ⚠️" : ""}`;
+				} catch {
+					// 扫描后文件被删（竞态）→ 天龄不可得，显示占位符
+				}
 				lines.push(
-					`| ${topic} | ${kws} | ${e.lines}${lineWarning} | ${e.description} |`,
+					`| ${topic} | ${kws} | ${e.lines}${lineWarning} | ${ageText} | ${e.description} |`,
 				);
+			}
+
+			// 近重复审计（设计 D2）：按所查层各自独立审计，只报不合
+			if ((params.scope || "all") !== "L2") {
+				lines.push(...auditSectionText("L1", l1Entries));
+			}
+			if ((params.scope || "all") !== "L1") {
+				lines.push(...auditSectionText("L2", l2Entries));
 			}
 
 			return {

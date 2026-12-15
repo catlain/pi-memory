@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { detectConflicts } from "./conflict-detect";
 import { parseFileName } from "./memory-parser";
+import { summarizeOverwrite } from "./overwrite-diff";
 import {
 	AGENT_DIR,
 	HARD_FILE_LIMIT,
@@ -114,15 +115,17 @@ export function buildConflictMessage(
 	].join("\n");
 }
 
-/** 成功消息：✅ 动作 + 文件数提示三档（>SOFT ⚠️ / >HINT 💡 / 无） */
+/** 成功消息：✅ 动作 + 覆写漂移摘要（仅覆写，设计 D1）+ 文件数提示三档（>SOFT ⚠️ / >HINT 💡 / 无） */
 export function buildSuccessMessage(opts: {
 	fileName: string;
 	contentLines: number;
 	effectiveScope: "L1" | "L2";
 	totalFiles: number;
 	isOverwrite: boolean;
+	overwriteSummary?: string;
 }): string {
 	const action = opts.isOverwrite ? "覆盖" : "新建";
+	const overwriteSection = opts.overwriteSummary ? `\n${opts.overwriteSummary}` : "";
 	const totalWarning =
 		opts.totalFiles > SOFT_FILE_LIMIT
 			? `\n⚠️ ${opts.effectiveScope} 记忆文件 ${opts.totalFiles} 个，接近 ${HARD_FILE_LIMIT} 硬限制，请尽快清理合并`
@@ -130,7 +133,7 @@ export function buildSuccessMessage(opts: {
 				? `\n💡 ${opts.effectiveScope} 记忆文件 ${opts.totalFiles} 个，注意控制数量`
 				: "";
 
-	return `✅ ${action}: ${opts.fileName} (${opts.contentLines} 行)${totalWarning}`;
+	return `✅ ${action}: ${opts.fileName} (${opts.contentLines} 行)${overwriteSection}${totalWarning}`;
 }
 
 /** memory_update 编排入口：串联全部校验，通过后落盘并重建索引；消息文本与拆分前逐字一致 */
@@ -166,6 +169,11 @@ export function executeMemoryUpdate(
 	const conflictMessage = buildConflictMessage(targetDir, fileName, parsed);
 	if (conflictMessage) return reject(conflictMessage);
 
+	// 覆写漂移摘要（D1 非阻断，新建不注入）：落盘前读原文行集合比对
+	const overwriteSummary = isOverwrite
+		? summarizeOverwrite(fs.readFileSync(filePath, "utf-8"), params.content)
+		: undefined;
+
 	// 所有检查通过，写入文件
 	fs.writeFileSync(filePath, params.content, "utf-8");
 	// 全量重建索引，保证索引 === 磁盘
@@ -181,6 +189,7 @@ export function executeMemoryUpdate(
 					effectiveScope,
 					totalFiles,
 					isOverwrite,
+					overwriteSummary,
 				}),
 			},
 		],

@@ -115,3 +115,47 @@ describe("memory_update execute — 安全检查", () => {
 		expect(result.content[0].text).toContain("超过");
 	});
 });
+
+describe("memory_update execute — 覆写漂移摘要", () => {
+	// [用例名, 原文, 新文, 期望删除行数, 期望新增行数, 是否追加 memory_edit 指引]
+	const OVERWRITE_CASES: Array<[string, string, string, number, number, boolean]> = [
+		["常规覆写：携带漂移摘要、无指引", "# Old\n旧一\n旧二\n保留1\n保留2", "# New\n新一\n保留1\n保留2", 3, 2, false],
+		["大规模重写：追加 memory_edit 指引", "keep\n独1\n独2\n独3\n独4\n独5\n独6\n独7\n独8\n独9", "keep\n新1\n新2", 9, 2, true],
+		["小规模改写：占比高但删除行数不足不追加指引", "旧1\n旧2\n旧3\n保留", "新1\n新2\n新3\n保留", 3, 3, false],
+	];
+
+	it.each(OVERWRITE_CASES)("%s", async (_name, oldContent, content, removed, added, hint) => {
+		const cwd = TMP_DIR;
+		fs.mkdirSync(l2Dir(cwd), { recursive: true });
+		fs.writeFileSync(path.join(l2Dir(cwd), "test--tech-diff.md"), oldContent, "utf-8");
+		const execute = await getMemoryUpdate();
+		const result = await execute("id", { fileName: "test--tech-diff.md", content, scope: "L2" }, undefined, undefined, { cwd });
+		expect(result.isError).toBeFalsy();
+		expect(result.content[0].text).toContain(`本次覆写相对原文 -${removed} 行 / +${added} 行`);
+		if (hint) expect(result.content[0].text).toContain("memory_edit");
+		else expect(result.content[0].text).not.toContain("memory_edit");
+	});
+
+	it("新建文件不输出漂移摘要", async () => {
+		const cwd = TMP_DIR;
+		const execute = await getMemoryUpdate();
+		const result = await execute("id", { fileName: "test--tech-fresh.md", content: "# Fresh\n新内容", scope: "L2" }, undefined, undefined, { cwd });
+		expect(result.content[0].text).toContain("新建");
+		expect(result.content[0].text).not.toContain("本次覆写相对原文");
+	});
+
+	it("大规模删除仍写入成功（非阻断）", async () => {
+		const cwd = TMP_DIR;
+		fs.mkdirSync(l2Dir(cwd), { recursive: true });
+		const oldContent = Array.from({ length: 10 }, (_, i) => (i === 0 ? "keep" : `旧${i}`)).join("\n");
+		const filePath = path.join(l2Dir(cwd), "test--tech-wipe.md");
+		fs.writeFileSync(filePath, oldContent, "utf-8");
+		const content = "keep\n新1\n新2";
+		const execute = await getMemoryUpdate();
+		const result = await execute("id", { fileName: "test--tech-wipe.md", content, scope: "L2" }, undefined, undefined, { cwd });
+		expect(result.isError).toBeFalsy();
+		expect(result.content[0].text).toContain("✅");
+		expect(result.content[0].text).toContain("memory_edit");
+		expect(fs.readFileSync(filePath, "utf-8")).toBe(content);
+	});
+});
