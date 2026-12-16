@@ -5,7 +5,7 @@ import { appendFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { contentBlocksOf, roleOf } from "./msg-shapes";
+import { contentBlocksOf, roleOf, userTextsOf } from "./msg-shapes";
 import { MemoryRouter, loadConfig, setRoutingConfig } from "./routing";
 import { notifyWriteFailure } from "./settings-notify";
 
@@ -37,6 +37,18 @@ function sessionSidOf(ctx: unknown): string | undefined {
 	return (ctx as { sessionManager?: { getSessionId?: () => string } }).sessionManager?.getSessionId?.();
 }
 
+/**
+ * R1 原文选取的比较基准（design D1）：消息正文经 userTextsOf 提取并滤去空白后的 text 块
+ * 恰为一个且全等于记录原文才算「一致」；多 text 块（现网 input 路径不产生）视为不一致。
+ * 比较两侧 trim：空白差异不致误判为不一致（一致则入正文，行为不变面更保守）。
+ */
+function inputTextMatchesBody(recText: string, event: unknown): boolean {
+	const texts = userTextsOf(event)
+		.map((t) => t.trim())
+		.filter((t) => t !== "");
+	return texts.length === 1 && texts[0] === recText.trim();
+}
+
 export function registerRouting(pi: ExtensionAPI): void {
 	const cfg = loadConfig(process.cwd());
 	const router = new MemoryRouter(process.cwd(), cfg);
@@ -44,8 +56,11 @@ export function registerRouting(pi: ExtensionAPI): void {
 	// 用户输入 FIFO（与 pendingTools 同生命周期：registerRouting 闭包内）：input 事件记 { source, text }，message_end[user] 按队首配对
 	const pendingUserInputs: Array<{ source?: string; text?: string }> = [];
 
-	// 用户输入来源记录（input 是来源唯一权威；text 仅留诊断，配对只依赖时序不比对文本）
+	// 用户输入来源记录（input 是来源唯一权威；source 供真人源判别，text 供 R1 原文选取比对，配对本身只依赖时序）
 	pi.on("input", async (event: unknown, _ctx: unknown) => {
+		// R2 子代理会话级排除（design D2）：桥接锚存在 = 本进程为 spawn 派发的子代理，input 直接短路不记录；
+		// 后续该会话全部 user 消息因无配对记录归未知态（既有机制）不入池。锚仅存在于子代理进程（宿主不读不干扰），普通会话行为完全不变。
+		if (process.env.PI_SUBAGENT_RUN_ID || process.env.PI_SUBAGENT_CHILD_AGENT) return;
 		const rec = event as { source?: string; text?: string } | undefined;
 		pendingUserInputs.push({ source: rec?.source, text: rec?.text });
 		if (pendingUserInputs.length > INPUT_FIFO_CAP) pendingUserInputs.shift(); // 防无人消费膨胀，超限丢最旧
@@ -63,7 +78,15 @@ export function registerRouting(pi: ExtensionAPI): void {
 			// 来源判别：input 队首配对，interactive/rpc 归真人放行入池（pool 内部分流为 [user] 行）；extension（slash 命令展开等注入）与未知态（直塞/回放，无 input 记录）不入池；无报错
 			const rec = pendingUserInputs.shift();
 			if (rec && (rec.source === "interactive" || rec.source === "rpc")) {
-				router.accumulate(event as { message?: { content?: unknown } });
+				// R1 原文选取（design D1）：配对确认真人源后，记录为命令形态（以 / 开头）且与消息正文不一致时，
+				// 入池文本取记录原文（合成事件走既有 router.accumulate，池按 message.role 分流，不新增 router/pool 方法）；
+				// 否则入池正文（行为不变）。比较基准见 inputTextMatchesBody。
+				const recText = rec.text;
+				if (typeof recText === "string" && recText.startsWith("/") && !inputTextMatchesBody(recText, event)) {
+					router.accumulate({ message: { role: "user", content: recText } });
+				} else {
+					router.accumulate(event as { message?: { content?: unknown } });
+				}
 			}
 			return; // D5：user 消息只 accumulate 不触发（触发链不动，maybeTrigger 仍只在 assistant 消息上执行）
 		}
