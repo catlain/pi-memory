@@ -66,7 +66,9 @@ export async function executeMemoryEdit(
 	}
 
 	// 5. 替换落盘（occurrences === 1，替换计数恒为 1）
-	const updated = content.replace(params.oldText, params.newText);
+	// 函数式替换：替换串为字符串时 JS 会把 $$ / $& / $` / $' 当替换记号解释（$' = 匹配位置之后的
+	// 全部文本），newText 含这类字面量（如 bash 的 $'\r'）会静默写坏文件；函数返回值不做记号解释。
+	const updated = content.replace(params.oldText, () => params.newText);
 	fs.writeFileSync(targetPath, updated, "utf-8");
 
 	const lines = updated.split("\n").length;
