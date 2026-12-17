@@ -1,7 +1,9 @@
 /**
  * 测试共享桩 — 临时记忆目录（对齐 index-memory-update.test.ts 的真实 tmpdir 模式）
  *
- * L2 = {tmpRoot}/.pi/memory，不 mock fs、不触真实全局记忆目录。
+ * L2 = {tmpRoot}/.pi/memory（execute* 的 cwd 桩面）。L1 索引等全局 agent 根路径的隔离
+ * 由 tests/setup/global-isolation.ts 的 HOME/USERPROFILE 重定向统一兜底——经本 helper
+ * 跑 execute* 仍会触发 rebuildIndex 写 L1 索引，那部分写在沙箱内，不触真实全局记忆目录。
  * memory-edit / memory-delete / memory-rename 测试共用。
  */
 

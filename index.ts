@@ -25,6 +25,7 @@ import { type MemoryEntry, scanMemoryDir } from "./lib/memory-parser";
 import { executeMemoryUpdate } from "./lib/memory-update";
 import { AGENT_DIR, MAX_FILE_LINES } from "./lib/types";
 import { rebuildIndex } from "./lib/writer";
+import { isLockTimeoutError, withIndexLock } from "./lib/write-lock";
 import { registerRouting } from "./lib/routing-register";
 import { registerWriteTools } from "./lib/register-write-tools";
 import { getCwd } from "./lib/tool-shared";
@@ -48,6 +49,7 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 			"从文件名解析 topic 和关键词，返回结构化表格。",
 			"输出含「距上次写入（天）」列（距最近一次写入的整天天数，≥ 90 天标 ⚠️）与近重复审计段（同层共享关键词的文件对，只报不合）。",
 			"用于：了解已有记忆、判断重复、决定是否新建文件；查陈旧记忆、找近重复候选。",
+			"索引正被其他会话写入时，本次查询跳过索引重建并在输出末尾以「索引重建已跳过」行披露，查询结果不受影响。",
 		].join("\n"),
 		promptSnippet: "列出所有记忆文件索引",
 		parameters: Type.Object({
@@ -75,24 +77,42 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 			const l1Entries: MemoryEntry[] = [];
 			const l2Entries: MemoryEntry[] = [];
 
+			const rebuildSkipped: string[] = [];
+
 			if ((params.scope || "all") !== "L2") {
 				l1Entries.push(...scanMemoryDir(l1Dir, "L1"));
 				entries.push(...l1Entries);
-				// memory_index 副作用：顺带重建索引，修复手动删文件导致的不一致
+				// memory_index 副作用：顺带重建索引，修复手动删文件导致的不一致。
+				// 查询面 rebuildIndex 经索引锁独立入口（design D2 ②：仅索引锁）；
+				// 拿锁超时 → 跳过重建并在输出末尾披露（查询结果照常——读路径不加锁，design D4 v3）
 				const l1IndexPath = path.join(AGENT_DIR, "MEMORY.md");
-				if (fs.existsSync(l1Dir)) rebuildIndex(l1Dir, l1IndexPath, "L1");
+				if (fs.existsSync(l1Dir)) {
+					try {
+						withIndexLock(l1IndexPath, () => rebuildIndex(l1Dir, l1IndexPath, "L1"));
+					} catch (err) {
+						if (!isLockTimeoutError(err)) throw err;
+						rebuildSkipped.push(`L1 索引重建已跳过: ${(err as Error).message}`);
+					}
+				}
 			}
 			if ((params.scope || "all") !== "L1") {
 				l2Entries.push(...scanMemoryDir(l2Dir, "L2"));
 				entries.push(...l2Entries);
-				// memory_index 副作用：顺带重建索引，修复手动删文件导致的不一致
+				// memory_index 副作用：顺带重建索引，修复手动删文件导致的不一致（同上索引锁 + 超时跳过披露）
 				const l2IndexPath = path.join(cwd, ".pi", "memory", "MEMORY.md");
-				if (fs.existsSync(l2Dir)) rebuildIndex(l2Dir, l2IndexPath, "L2");
+				if (fs.existsSync(l2Dir)) {
+					try {
+						withIndexLock(l2IndexPath, () => rebuildIndex(l2Dir, l2IndexPath, "L2"));
+					} catch (err) {
+						if (!isLockTimeoutError(err)) throw err;
+						rebuildSkipped.push(`L2 索引重建已跳过: ${(err as Error).message}`);
+					}
+				}
 			}
 
 			if (entries.length === 0) {
 				return {
-					content: [{ type: "text", text: "未找到任何记忆文件。" }],
+					content: [{ type: "text", text: `未找到任何记忆文件。${rebuildSkipped.length > 0 ? `\n⚠️ ${rebuildSkipped.join("\n⚠️ ")}` : ""}` }],
 					details: {},
 				};
 			}
@@ -135,6 +155,15 @@ export default function memoryToolsExtension(pi: ExtensionAPI) {
 			}
 			if ((params.scope || "all") !== "L1") {
 				lines.push(...auditSectionText("L2", l2Entries));
+			}
+
+			// 索引重建跳过披露（动态输出末尾追加）：查询照常返回，但告知重建被跳过的层与原因
+			if (rebuildSkipped.length > 0) {
+				lines.push(
+					"",
+					`⚠️ ${rebuildSkipped.join("\n⚠️ ")}`,
+					"⚠️ 索引正被其他会话写入占用，本次查询结果不受影响；下次查询将自动重建。",
+				);
 			}
 
 			return {

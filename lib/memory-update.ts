@@ -16,6 +16,11 @@ import {
 } from "./types";
 import { formatConflictList, parseScope, reject } from "./tool-shared";
 import { checkKeywordFacets, rebuildIndex } from "./writer";
+import {
+	isLockTimeoutError,
+	lockTimeoutResult,
+	withWriteToolLocks,
+} from "./write-lock";
 
 /** 单文件内容字节上限（50KB） */
 const MAX_CONTENT_BYTES = 50_000;
@@ -24,6 +29,8 @@ const MAX_CONTENT_BYTES = 50_000;
 export interface MemoryToolResult {
 	content: Array<{ type: "text"; text: string }>;
 	details: Record<string, never>;
+	/** 与 SDK AgentToolResult.isError 对齐——写工具拿锁超时回执用「report a failure without throwing」 */
+	isError?: boolean;
 }
 
 /** memory_update 工具入参（parameters schema 对应） */
@@ -152,47 +159,62 @@ export function executeMemoryUpdate(
 
 	const filePath = path.join(targetDir, fileName);
 	const parsed = parseFileName(fileName);
-	// 写入侧校验（单源 checkKeywordFacets：三项升硬规则 + 非法 facet/字符拒绝；缺前缀一律拒绝——memory-write-guard D3）
+
+	// 写入侧校验（单源 checkKeywordFacets：三项升硬规则 + 非法 facet/字符拒绝；缺前缀一律拒绝——memory-write-guard D3）。
+	// 纯参数校验，不读盘面、无 TOCTOU 价值，与父目录创建同理在取锁前完成；
+	// 且含 Windows 保留字符（: | 等）的目标名锁键不可构造，必须先拒才能取锁。
 	const facetError = checkKeywordFacets(parsed);
 	if (facetError != null) return reject(facetError);
-	const isOverwrite = fs.existsSync(filePath);
-	const contentError = checkContentLimits(params.content);
-	if (contentError) return reject(contentError);
-	const contentLines = params.content.split("\n").length;
 
-	// 记忆总数硬限制 — 先检查再写
-	const totalFiles = countMemoryFiles(targetDir);
-	const totalError = checkTotalLimit(effectiveScope, totalFiles, isOverwrite);
-	if (totalError) return reject(totalError);
+	// 写锁临界区（design D3）：盘面校验/总数/冲突/漂移摘要/落盘/rebuildIndex 全在锁内（校验以锁内盘面为准），
+	// 同步临界区不得含 await（design D3 v3）；临界区起点 = 首个盘面读取点 existsSync
+	try {
+		return withWriteToolLocks([filePath], indexPath, () => {
+			const isOverwrite = fs.existsSync(filePath);
+			const contentError = checkContentLimits(params.content);
+			if (contentError) return reject(contentError);
+			const contentLines = params.content.split("\n").length;
 
-	// 写入前检测冲突：同 topic 或高关键词重叠 → 硬拒绝
-	const conflictMessage = buildConflictMessage(targetDir, fileName, parsed);
-	if (conflictMessage) return reject(conflictMessage);
+			// 记忆总数硬限制 — 先检查再写
+			const totalFiles = countMemoryFiles(targetDir);
+			const totalError = checkTotalLimit(effectiveScope, totalFiles, isOverwrite);
+			if (totalError) return reject(totalError);
 
-	// 覆写漂移摘要（D1 非阻断，新建不注入）：落盘前读原文行集合比对
-	const overwriteSummary = isOverwrite
-		? summarizeOverwrite(fs.readFileSync(filePath, "utf-8"), params.content)
-		: undefined;
+			// 写入前检测冲突：同 topic 或高关键词重叠 → 硬拒绝
+			const conflictMessage = buildConflictMessage(targetDir, fileName, parsed);
+			if (conflictMessage) return reject(conflictMessage);
 
-	// 所有检查通过，写入文件
-	fs.writeFileSync(filePath, params.content, "utf-8");
-	// 全量重建索引，保证索引 === 磁盘
-	rebuildIndex(targetDir, indexPath, effectiveScope);
+			// 覆写漂移摘要（D1 非阻断，新建不注入）：落盘前读原文行集合比对
+			const overwriteSummary = isOverwrite
+				? summarizeOverwrite(fs.readFileSync(filePath, "utf-8"), params.content)
+				: undefined;
 
-	return {
-		content: [
-			{
-				type: "text",
-				text: buildSuccessMessage({
-					fileName,
-					contentLines,
-					effectiveScope,
-					totalFiles,
-					isOverwrite,
-					overwriteSummary,
-				}),
-			},
-		],
-		details: {},
-	};
+			// 所有检查通过，写入文件
+			fs.writeFileSync(filePath, params.content, "utf-8");
+			// 全量重建索引，保证索引 === 磁盘（裸调用——锁由 withWriteToolLocks 持有，writer 无锁，
+			// design D3 v3 不可重入约束；writer 无锁见 D2 v3）
+			rebuildIndex(targetDir, indexPath, effectiveScope);
+
+			return {
+				content: [
+					{
+						type: "text",
+						text: buildSuccessMessage({
+							fileName,
+							contentLines,
+							effectiveScope,
+							totalFiles,
+							isOverwrite,
+							overwriteSummary,
+						}),
+					},
+				],
+				details: {},
+			};
+		});
+	} catch (err) {
+		// 拿锁超时 → fail-closed 错误回执（design D4）；非超时错误原样上抛
+		if (isLockTimeoutError(err)) return lockTimeoutResult(fileName);
+		throw err;
+	}
 }
