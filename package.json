@@ -22,7 +22,7 @@
 		}
 	},
 	"dependencies": {
-		"@pi-atelier/shared-utils": "^1.5.0"
+		"@pi-atelier/shared-utils": "^1.11.1"
 	},
 	"devDependencies": {
 		"@sinclair/typebox": "^0.34.49",
