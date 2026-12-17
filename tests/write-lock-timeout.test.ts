@@ -127,4 +127,57 @@ describe("残留锁自愈（任务 3.3，spec R4）", () => {
 		// 文件未被修改
 		expect(fs.readFileSync(target, "utf-8")).toBe("既有内容（保持不变）。\n");
 	});
+
+	// ↓↓↓ 归档期返工 N1：Windows 上 rmSync 对叶名含非 ASCII 的直接路径不可靠（探针
+	// .pi/tmp/mwfl-probe/rm-sync-nonascii-v4.log / -v5.log），生产形态记忆文件名 kw 段必含
+	// 中文——以下三个用例锁定含非 ASCII 路径形态的残留锁自愈与正常释放（spec「残留锁自愈
+	// 与索引零污染」Scenario「含非 ASCII 路径的残留锁自愈」）。
+
+	it("非 ASCII 形态 (a)：目标锁目录名含中文（记忆文件名 kw 段中文）→ 残留锁自愈写入成功", async () => {
+		env.createFile("alpha--domain-残留锁.md", "旧句子待替换。\n");
+		const target = path.join(env.memoryDir, "alpha--domain-残留锁.md");
+		plantStaleLock(lockDirOf(target));
+
+		const result = await executeMemoryEdit(
+			{ fileName: "alpha--domain-残留锁.md", oldText: "旧句子待替换。", newText: "新句子已替换。" },
+			env.tmpRoot,
+		);
+		expect(result.content[0].text).not.toContain("❌");
+		expect(fs.readFileSync(target, "utf-8")).toContain("新句子已替换");
+		expect(fs.existsSync(lockDirOf(target))).toBe(false);
+		expect(fs.existsSync(lockDirOf(path.join(env.memoryDir, "MEMORY.md")))).toBe(false);
+	});
+
+	it("非 ASCII 形态 (b)：父路径含中文而锁目录名 ASCII → 残留索引锁自愈写入成功", async () => {
+		// tmpRoot 叶名含中文（setupTmpMemoryDir 的 mkdtemp prefix 带中文段）；
+		// 本用例 cleanup 依赖 helper 的安全逐层删除（removeTreeSafe）
+		const cnEnv = setupTmpMemoryDir("pi-memory-wl-tmo-记忆库-");
+		try {
+			cnEnv.createFile("alpha--tech-a.md", "旧句子待替换。\n");
+			const idx = path.join(cnEnv.memoryDir, "MEMORY.md");
+			plantStaleLock(lockDirOf(idx));
+
+			const result = await executeMemoryEdit(
+				{ fileName: "alpha--tech-a.md", oldText: "旧句子待替换。", newText: "新句子已替换。" },
+				cnEnv.tmpRoot,
+			);
+			expect(result.content[0].text).not.toContain("❌");
+			expect(cnEnv.readFile("alpha--tech-a.md")).toContain("新句子已替换");
+			expect(fs.existsSync(lockDirOf(idx))).toBe(false);
+			expect(fs.existsSync(lockDirOf(path.join(cnEnv.memoryDir, "alpha--tech-a.md")))).toBe(false);
+		} finally {
+			cnEnv.cleanup();
+		}
+	});
+
+	it("非 ASCII 形态 (c)：正常释放——含中文文件名新建写入后目标锁与索引锁目录均不存在", () => {
+		const fileName = "alpha--domain-残留锁.md";
+		const target = path.join(env.memoryDir, fileName);
+
+		const result = executeMemoryUpdate({ fileName, content: "中文文件名直写内容。\n" }, env.tmpRoot);
+		expect(result.isError).toBeFalsy(); // 成功形态：isError 不设置（可选字段）
+		expect(fs.readFileSync(target, "utf-8")).toContain("中文文件名直写内容");
+		expect(fs.existsSync(lockDirOf(target))).toBe(false);
+		expect(fs.existsSync(lockDirOf(path.join(env.memoryDir, "MEMORY.md")))).toBe(false);
+	});
 });
