@@ -2,6 +2,8 @@
  * 两段判定链路：S1 提取领域名（批进 S1）→ S2 词表纯映射（领域名+词库，批不进 S2）；
  * S1 空/异常的 fail-open；S2 标签在日志中一行还原决策链。
  * （自 routing-flows.test.ts 拆出——该文件超 200 行阈值）
+ * 判定输入单源化适配（tasks §4.2）：accumulate 已拆除，整形行文本直接驱动 maybeTrigger
+ * （行形态对齐 lib/entry-shaping 的 assistant 叙述行）。
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -40,10 +42,8 @@ function piStub() {
 }
 
 const longText = "x".repeat(60);
-
-function assistantMsg(text: string) {
-	return { message: { role: "assistant", content: [{ type: "text", text }] } };
-}
+// 判定输入 = 游标段整形行文本（对齐 lib/entry-shaping 的 assistant 叙述行形态）
+const shapedBatch = () => ({ lines: [`[叙述] ${longText}`] });
 
 let router: MemoryRouter;
 beforeEach(() => {
@@ -58,8 +58,7 @@ describe("两段判定链路（S1 提取领域名 → S2 词表映射）", () =>
 	it("批只进 S1；S2 的输入是领域名 + 词库，不含批", async () => {
 		topicMock.mockResolvedValue(["git 陷阱"]);
 		mapMock.mockResolvedValue(["git"]);
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch());
 		const s1 = topicMock.mock.calls[0][0];
 		const s2 = mapMock.mock.calls[0][0];
 		expect(String(s1.text)).toContain(longText);
@@ -72,8 +71,7 @@ describe("两段判定链路（S1 提取领域名 → S2 词表映射）", () =>
 
 	it("S1 无可命名领域（返回空）→ S2 不调用，静默", async () => {
 		topicMock.mockResolvedValue([]);
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch());
 		expect(topicMock).toHaveBeenCalledTimes(1);
 		expect(mapMock).not.toHaveBeenCalled();
 		expect(emitMock).not.toHaveBeenCalled();
@@ -81,15 +79,13 @@ describe("两段判定链路（S1 提取领域名 → S2 词表映射）", () =>
 
 	it("S1 异常 → fail-open：S2 不调用、不炸", async () => {
 		topicMock.mockRejectedValue(new Error("S1 down"));
-		router.accumulate(assistantMsg(longText));
-		await expect(router.maybeTrigger(piStub())).resolves.toBeUndefined();
+		await expect(router.maybeTrigger(piStub(), shapedBatch())).resolves.toBeUndefined();
 		expect(mapMock).not.toHaveBeenCalled();
 		expect(emitMock).not.toHaveBeenCalled();
 	});
 
 	it("S2 标签 = S1 标签 + →map(领域名)（日志一行还原决策链）", async () => {
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch());
 		expect(mapMock.mock.calls[0][0].contextLabel).toBe(`${topicMock.mock.calls[0][0].contextLabel}→map(git)`);
 	});
 });

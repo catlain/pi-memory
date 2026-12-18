@@ -11,6 +11,11 @@
  *    worker_threads 的 process.env 默认也是每线程副本，且 uuid 保证沙箱唯一，不依赖 pid）；
  * 2. HOME 与 USERPROFILE **同时**指向沙箱（Windows homedir() 检查顺序 USERPROFILE 优先，
  *    只设 HOME 不够；lib/routing.ts 直读的是 USERPROFILE）；
+ * 2b. 全局 unset 子代理桥接锚 PI_SUBAGENT_RUN_ID / PI_SUBAGENT_CHILD_AGENT——pi 子代理
+ *    进程内跑 vitest 会继承它们，lib/entry-shaping.ts 的 isSubagentContext() 据此恒真、
+ *    user 条目全部不入批，依赖 user 条目的用例在子代理里必红。测试进程的启动环境不应
+ *    影响被测行为（与 HOME 重定向同一理由）；需要锚的用例以 vi.stubEnv 显式设置
+ *    （照 tests/entry-shaping.test.ts 形态）；
  * 3. fail-closed 守卫：重定向后 os.homedir() 不在沙箱前缀下即 throw（比较前两边均经
  *    path.resolve 规范化，禁字符串拼接前缀比对——Windows 反斜杠/大小写陷阱）；
  * 4. afterAll 清理本文件沙箱，删除前守卫同款（目标不在沙箱前缀下拒绝删除）；
@@ -50,6 +55,10 @@ mkdirSync(sandbox, { recursive: true });
 // 2. HOME 与 USERPROFILE 同时重定向（缺一即隔离失效，见头注释）
 process.env.HOME = sandbox;
 process.env.USERPROFILE = sandbox;
+
+// 2b. 桥接锚全局 unset（见头注释 2b）——需要锚的用例用 vi.stubEnv 显式设置
+delete process.env.PI_SUBAGENT_RUN_ID;
+delete process.env.PI_SUBAGENT_CHILD_AGENT;
 
 // 3. fail-closed 守卫：homedir() 不在沙箱前缀下 → 让整个测试文件失败（宁炸不写真实数据）
 if (!isWithin(os.homedir(), sandbox)) {

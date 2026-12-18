@@ -67,7 +67,10 @@ describe("loadConfig fail-open（settings.json 损坏）", () => {
 		expect(() => registerRouting(pi)).not.toThrow();
 		expect(pi.__commands["memory-routing"]).toBeDefined();
 		expect(typeof pi.__commands["memory-routing"].handler).toBe("function");
-		expect(pi.__handlers["message_end"].length).toBeGreaterThan(0);
+		// 触发点迁移（design D6）：原 message_end handler 迁至 turn_end，注册面四钩子逐一在位
+		expect(pi.__handlers["turn_end"].length).toBeGreaterThan(0);
+		expect(pi.__handlers["agent_before_settle"].length).toBeGreaterThan(0);
+		expect(pi.__handlers["tool_execution_start"].length).toBeGreaterThan(0);
 		expect(pi.__handlers["tool_result"].length).toBeGreaterThan(0);
 	});
 });

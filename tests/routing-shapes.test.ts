@@ -1,7 +1,7 @@
 /**
- * SDK 消息形态防御测试（复盘对策落地）：
+ * SDK 消息形态防御测试（复盘对策落地；判定输入单源化适配 tasks §4.2）：
  * ① 形态矩阵——各 role × content 形态（string/array/null/缺失）不炸且行为正确
- * ② dump 钩子——dumpEvents=true 时事件落盘（fixture 抓取通道）
+ * ② dump 钩子——dumpEvents=true 时事件落盘（fixture 抓取通道；触发点随 D6 迁至 turn_end）
  * ③ 多会话热读迁移——会话 A off，会话 B 下一判定感知（跨会话配置一致性）
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -15,6 +15,8 @@ const { emitMock, patchWithBackupMock, settingsStore, appendMock } = vi.hoisted(
 }));
 
 vi.mock("node:fs", () => ({ appendFileSync: appendMock }));
+// routing-state 不再 mock：真实实现全 fail-safe（load 失败→null / save 静默），
+// 每用例唯一 sid + setup 沙箱隔离持久化，无需拦截
 
 vi.mock("@pi-atelier/shared-utils", () => ({
 	getEffectiveConfig: () => ({ config: { ...settingsStore.settings } }),
@@ -54,7 +56,32 @@ describe("msg-shapes helper：形态解析矩阵", () => {
 	}
 });
 
-describe("register：message_end 形态矩阵不炸（SDK 消息多样性）", () => {
+/** turn_end 接线用例 ctx：sessionManager.getBranch() 供游标段整形；每用例唯一 sid 防沙箱内状态残留 */
+let sidSeq = 0;
+function turnCtx(entries: unknown[]): unknown {
+	const sid = `shapes-w-${++sidSeq}`;
+	return { sessionManager: { getSessionId: () => sid, getBranch: () => entries } };
+}
+/** 会话条目 fixture（SessionEntry.message 形态 + 游标 D3 所需 id/timestamp） */
+function msgEntry(message: unknown, id: string): unknown {
+	return { type: "message", message, id, timestamp: "2026-01-01T00:00:00.000Z" };
+}
+
+async function registeredHandlers(): Promise<Record<string, Array<(e?: unknown, c?: unknown) => unknown>>> {
+	const { registerRouting } = await import("../lib/routing-register");
+	const handlers: Record<string, Array<(e?: unknown, c?: unknown) => unknown>> = {};
+	const pi = {
+		events: { emit: emitMock },
+		sendMessage: vi.fn(),
+		on: (n: string, fn: (e?: unknown, c?: unknown) => unknown) => { (handlers[n] ??= []).push(fn); },
+		__commands: {},
+		registerCommand: vi.fn(),
+	} as unknown as Parameters<typeof registerRouting>[0];
+	registerRouting(pi);
+	return handlers;
+}
+
+describe("register：turn_end 形态矩阵不炸（SDK 消息多样性；D6 自 message_end 迁此）", () => {
 	it.each([
 		["user string", { role: "user", content: "文本" }],
 		["user array", { role: "user", content: [{ type: "text", text: "t" }] }],
@@ -66,39 +93,21 @@ describe("register：message_end 形态矩阵不炸（SDK 消息多样性）", (
 		["缺 message", undefined],
 		["空对象", {}],
 	])("%s：handler 完成且不 throw", async (_label, msg) => {
-		const { registerRouting } = await import("../lib/routing-register");
-		const handlers: Record<string, Array<(e?: unknown, c?: unknown) => unknown>> = {};
-		const pi = {
-			events: { emit: emitMock },
-			sendMessage: vi.fn(),
-			on: (n: string, fn: (e?: unknown, c?: unknown) => unknown) => { (handlers[n] ??= []).push(fn); },
-			__commands: {},
-			registerCommand: vi.fn(),
-		} as unknown as Parameters<typeof registerRouting>[0];
-		registerRouting(pi);
-		await expect(
-			(handlers["message_end"] ?? [])[0]?.({ message: msg }),
-		).resolves.toBeUndefined();
+		const handlers = await registeredHandlers();
+		const ctx = turnCtx([msgEntry(msg, "e1")]);
+		await expect((handlers["turn_end"] ?? [])[0]?.({}, ctx)).resolves.toBeUndefined();
 	});
 });
 
-describe("register：dumpEvents 钩子", () => {
+describe("register：dumpEvents 钩子（触发点随 D6 迁至 turn_end）", () => {
 	it("dumpEvents=true 时事件写入 jsonl（string content 截 300 字）", async () => {
 		settingsStore.settings.dumpEvents = true;
-		const { registerRouting } = await import("../lib/routing-register");
-		const handlers: Record<string, Array<(e?: unknown, c?: unknown) => unknown>> = {};
-		const pi = {
-			events: { emit: emitMock },
-			sendMessage: vi.fn(),
-			on: (n: string, fn: (e?: unknown, c?: unknown) => unknown) => { (handlers[n] ??= []).push(fn); },
-			__commands: {},
-			registerCommand: vi.fn(),
-		} as unknown as Parameters<typeof registerRouting>[0];
-		registerRouting(pi);
-		await (handlers["message_end"] ?? [])[0]?.({ message: { role: "user", content: "x".repeat(500) } });
+		const handlers = await registeredHandlers();
+		const event = { message: { role: "user", content: "x".repeat(500) } };
+		await (handlers["turn_end"] ?? [])[0]?.(event, turnCtx([msgEntry(event.message, "e1")]));
 		expect(appendMock).toHaveBeenCalled();
 		const line = appendMock.mock.calls[0]?.[1] as string;
-		expect(JSON.parse(line).hook).toBe("message_end");
+		expect(JSON.parse(line).hook).toBe("turn_end");
 		expect(JSON.parse(line).message.content).toHaveLength(300);
 		delete settingsStore.settings.dumpEvents;
 	});
@@ -108,11 +117,11 @@ describe("状态迁移：多会话热读（会话 A off → 会话 B 下一判�
 	it("B 的 maybeTrigger 热读到 enabled=false，不 emit（judge 不会被调到产出）", async () => {
 		const { MemoryRouter } = await import("../lib/routing");
 		const b = new MemoryRouter("/proj", { enabled: true, batchChars: 50, includeSpecs: true, judgeModel: "" });
-		b.accumulate({ message: { role: "assistant", content: [{ type: "text", text: "会话B的叙述".repeat(20) }] } });
+		const shaped = { lines: [`[叙述] ${"会话B的叙述".repeat(20)}`] }; // 判定输入单源化：整形行文本直驱
 		b.setJudgeContext({ fake: 1 });
 		settingsStore.settings.enabled = false; // 会话 A 执行 /memory-routing off（写全局 settings）
 		const pi = { events: { emit: emitMock }, sendMessage: vi.fn() } as unknown as Parameters<typeof b.maybeTrigger>[0];
-		await b.maybeTrigger(pi);
+		await b.maybeTrigger(pi, shaped);
 		expect(emitMock).not.toHaveBeenCalled(); // 热读拦截：off 后零 emit（judge 内部行为由模块级 mock 固定为 null）
 	});
 });

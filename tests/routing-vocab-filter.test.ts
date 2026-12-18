@@ -12,7 +12,8 @@
  * - 「无」哨兵 → fail-open 不路由
  * - S2 违规单行多词 → 经滤重拼接规避行级 slice(0,3)，5 词全数命中
  *
- * judgeBatch 为 private：统一经 router.accumulate(长文本) + router.maybeTrigger(piStub) 触发。
+ * judgeBatch 为 private：判定输入单源化适配后（tasks §4.2）统一经 router.maybeTrigger(piStub, shapedBatch)
+ * 触发，shapedBatch = 游标段整形行文本（形态对齐 lib/entry-shaping 的 assistant 叙述行）。
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -58,9 +59,8 @@ function piStub() {
 
 const longText = "x".repeat(60);
 
-function assistantMsg(text: string) {
-	return { message: { role: "assistant", content: [{ type: "text", text }] } };
-}
+// 判定输入 = 游标段整形行文本（对齐 lib/entry-shaping 的 assistant 叙述行形态）
+const shapedBatch = () => ({ lines: [`[叙述] ${longText}`] });
 
 let router: MemoryRouter;
 beforeEach(() => {
@@ -75,8 +75,7 @@ describe("S2 白名单过滤集成（parse 链保留）", () => {
 		// S2 原始违规形态：展示形 + 裸同义形 + 裸主词混排，每行一词
 		mapMock.mockResolvedValue("entity-shepherd\nsubagent\nshepherd\ndomain-子代理");
 
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch());
 
 		// S1 parse 链真实执行：topicMock 返回带编号/星号的原始行，S2 收到剥残渣后的领域名
 		expect(mapMock).toHaveBeenCalledTimes(1);
@@ -101,8 +100,7 @@ describe("S2 白名单过滤集成（parse 链保留）", () => {
 		topicMock.mockResolvedValue("1. deepseek 接入");
 		mapMock.mockResolvedValue("entity-deepseek\nquantumflux");
 
-		router.accumulate(assistantMsg(longText));
-		await expect(router.maybeTrigger(piStub())).resolves.toBeUndefined();
+		await expect(router.maybeTrigger(piStub(), shapedBatch())).resolves.toBeUndefined();
 
 		expect(mapMock).toHaveBeenCalledTimes(1);
 		expect(emitMock).not.toHaveBeenCalled();
@@ -112,8 +110,7 @@ describe("S2 白名单过滤集成（parse 链保留）", () => {
 		topicMock.mockResolvedValue("1. shepherd 规则");
 		mapMock.mockResolvedValue("无");
 
-		router.accumulate(assistantMsg(longText));
-		await expect(router.maybeTrigger(piStub())).resolves.toBeUndefined();
+		await expect(router.maybeTrigger(piStub(), shapedBatch())).resolves.toBeUndefined();
 
 		expect(emitMock).not.toHaveBeenCalled();
 	});
@@ -122,8 +119,7 @@ describe("S2 白名单过滤集成（parse 链保留）", () => {
 		topicMock.mockResolvedValue("1. 测试与规格");
 		mapMock.mockResolvedValue("entity-shepherd domain-子代理 entity-openspec tech-vitest behavior-验证");
 
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch());
 
 		expect(emitMock).toHaveBeenCalledTimes(1);
 		const text = String(emitMock.mock.calls[0][1].text);
@@ -134,8 +130,7 @@ describe("S2 白名单过滤集成（parse 链保留）", () => {
 	it("S1 全拒（整行「无」哨兵）→ S2 不执行", async () => {
 		topicMock.mockResolvedValue("无");
 
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch());
 
 		expect(mapMock).not.toHaveBeenCalled();
 		expect(emitMock).not.toHaveBeenCalled();

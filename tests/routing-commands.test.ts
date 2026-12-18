@@ -140,3 +140,43 @@ describe("命令（字符阈值语义 + 持久化）", () => {
 		expect(notify).toHaveBeenCalledWith(expect.stringContaining("memoryRouting.batchChars = 50"), "info");
 	});
 });
+
+// ── on→off→on 游标拨叶（tasks 4.2 / design D5）：断言形态与条目夹具参照 tests/routing-trigger.test.ts「关闭语义」off→on 用例 ──
+const T = 1_700_000_000_000;
+const iso = (ms: number) => new Date(ms).toISOString();
+const userEntry = (text: string, id: string, ms: number) =>
+	({ type: "message", id, timestamp: iso(ms), message: { role: "user", content: [{ type: "text", text }] } });
+const ctxOf = (branch: unknown[], sid: string) => ({ sessionManager: { getSessionId: () => sid, getBranch: () => branch } });
+
+describe("on→off→on 游标拨叶（design D5）", () => {
+	it("off→on：setCursor 以当前叶末条游标调用（ctx 携带 sessionManager + ui.notify）", async () => {
+		settingsStore.enabled = false;
+		const spyCursor = vi.spyOn(MemoryRouter.prototype, "setCursor");
+		const pi = piStub();
+		registerRouting(pi);
+		const branch = [userEntry("x".repeat(60), "e1", T), userEntry("y".repeat(60), "e2", T + 1)];
+		await pi.__commands["memory-routing"].handler("on", { ...ctxOf(branch, "s-leaf"), ui: { notify: vi.fn() } });
+		expect(spyCursor).toHaveBeenCalledWith({ id: "e2", ts: Date.parse(iso(T + 1)) });
+	});
+
+	it("已是 on 重复 on：setCursor 不被调用（D5「off→on 切换」语义边界——重复拨叶会跳过未判段）", async () => {
+		const spyCursor = vi.spyOn(MemoryRouter.prototype, "setCursor");
+		const pi = piStub();
+		registerRouting(pi);
+		await pi.__commands["memory-routing"].handler("on", { ui: { notify: vi.fn() } });
+		expect(spyCursor).not.toHaveBeenCalled();
+	});
+
+	it("off→on 后同 branch turn_end：积压整段视为已判不判（maybeTrigger 不被调）", async () => {
+		settingsStore.enabled = false;
+		const spyTrigger = vi.spyOn(MemoryRouter.prototype, "maybeTrigger");
+		const pi = piStub();
+		registerRouting(pi);
+		const branch = [userEntry("x".repeat(60), "e1", T), userEntry("y".repeat(60), "e2", T + 1)];
+		const ctx = { ...ctxOf(branch, "s-reopen"), ui: { notify: vi.fn() } };
+		await pi.__handlers["turn_end"][0]({ toolResults: [] }, ctx); // off：热读 gate 拦截
+		await pi.__commands["memory-routing"].handler("on", ctx); // off→on 拨当前叶
+		await pi.__handlers["turn_end"][0]({ toolResults: [] }, ctx); // 重开：游标已在末条、积压段空
+		expect(spyTrigger).not.toHaveBeenCalled();
+	});
+});

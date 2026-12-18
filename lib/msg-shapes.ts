@@ -12,15 +12,21 @@ export function roleOf(event: unknown): string | undefined {
 	return (event as { message?: { role?: string } } | undefined)?.message?.role;
 }
 
-/** UserMessage text 提取：content 为 string 时整条返回；数组形态逐 text 块取文本，image 等其他块跳过 */
-export function userTextsOf(event: unknown): string[] {
-	const c = (event as { message?: { content?: unknown } } | undefined)?.message?.content;
-	if (typeof c === "string") return [c];
-	if (!Array.isArray(c)) return [];
+/** content 形态 text 提取：string 整条返回；数组形态逐 text 块取文本，image 等其他块跳过。
+ *  UserMessage.content 与 CustomMessageEntry.content 形态同构（design D6），事件面与条目面共用。 */
+export function textsOfContent(content: unknown): string[] {
+	if (typeof content === "string") return [content];
+	if (!Array.isArray(content)) return [];
 	const out: string[] = [];
-	for (const b of c) {
+	for (const b of content) {
 		const blk = b as { type?: string; text?: unknown } | undefined;
 		if (blk?.type === "text" && typeof blk.text === "string") out.push(blk.text);
 	}
 	return out;
+}
+
+/** UserMessage text 提取（event 形态 {message:{content}}）：委托 textsOfContent */
+export function userTextsOf(event: unknown): string[] {
+	const c = (event as { message?: { content?: unknown } } | undefined)?.message?.content;
+	return textsOfContent(c);
 }

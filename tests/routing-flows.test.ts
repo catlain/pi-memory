@@ -1,14 +1,15 @@
 /**
- * routing v2 主流程：字符池触发（三信号源入池）→ 判定 → 关键词匹配 → ephemeral 注入；
- * fail-open / 幂等 / 已读剔除 / 命令（N=字符阈值）持久化。
+ * routing 直驱组（判定流程主体验，接线组见 routing-flows-wiring.test.ts）：
+ * 整形批直驱判定（判定输入单源化，tasks §4.2 驱动面适配）→ 关键词匹配 → ephemeral 注入；
+ * fail-open / 幂等。阈值判定与游标推进在 turn_end handler（routing-register windowBatch），直驱组不触。
+ * 持久化隔离依赖 tests/setup/global-isolation.ts 的 STATE_DIR 沙箱重定向，无需 mock routing-state。
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { topicMock, mapMock, emitMock, notifyMock, patchWithBackupMock, settingsStore } = vi.hoisted(() => ({
+const { topicMock, mapMock, emitMock, patchWithBackupMock, settingsStore } = vi.hoisted(() => ({
 	topicMock: vi.fn(),
 	mapMock: vi.fn(),
 	emitMock: vi.fn(),
-	notifyMock: vi.fn(),
 	patchWithBackupMock: vi.fn(),
 	// 模拟磁盘 settings：patch 写入 → loadConfig 热读回看（读写对称）
 	settingsStore: { enabled: true, batchChars: 50, includeSpecs: true, judgeModel: "" } as Record<string, unknown>,
@@ -38,7 +39,6 @@ vi.mock("../lib/asset-catalog", () => ({
 }));
 
 import { MemoryRouter } from "../lib/routing";
-import { registerRouting } from "../lib/routing-register";
 
 function piStub() {
 	const handlers: Record<string, Function[]> = {};
@@ -54,9 +54,8 @@ function piStub() {
 
 const longText = "x".repeat(60);
 
-function assistantMsg(text: string) {
-	return { message: { role: "assistant", content: [{ type: "text", text }] } };
-}
+/** 判定批直驱形态：整形行文本（lib/entry-shaping 形态标记）直接喂 maybeTrigger */
+const shapedBatch = (...lines: string[]) => ({ lines });
 
 let router: MemoryRouter;
 beforeEach(() => {
@@ -67,53 +66,44 @@ beforeEach(() => {
 	router = new MemoryRouter("/w", { enabled: true, batchChars: 50, includeSpecs: true, judgeModel: "" });
 });
 
-describe("字符池触发（三信号源）", () => {
-	it("叙述入池计字符，满阈值触发判定", async () => {
+describe("判定触发（整形批直驱）", () => {
+	it("叙述行满阈值触发判定", async () => {
 		mapMock.mockResolvedValue(["git 陷阱"]);
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch(`[叙述] ${longText}`));
 		expect(mapMock).toHaveBeenCalledTimes(1);
 	});
 
-	it("短回复不刷频（不足阈值不判定）", async () => {
-		router.accumulate(assistantMsg("好的。"));
-		await router.maybeTrigger(piStub());
-		expect(mapMock).not.toHaveBeenCalled();
+	it("同一批不重复判定（judgedBatches 幂等）", async () => {
+		// maybeTrigger 无阈值 gate（阈值判定在 turn_end handler 的 windowBatch）；幂等去重防同批重判
+		mapMock.mockResolvedValue([]);
+		await router.maybeTrigger(piStub(), shapedBatch(`[叙述] ${longText}`));
+		await router.maybeTrigger(piStub(), shapedBatch(`[叙述] ${longText}`));
+		expect(mapMock).toHaveBeenCalledTimes(1);
 	});
 
-	it("纯 toolCall 消息（无叙述）也入池（工具摘要计字符）", async () => {
+	it("工具摘要行计字符触发判定", async () => {
 		mapMock.mockResolvedValue([]);
-		router.accumulate({ message: { role: "assistant", content: [{ type: "toolCall", name: "bash", arguments: { command: longText } }] } });
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch(`[tool] bash: command=${longText}`));
 		expect(mapMock).toHaveBeenCalledTimes(1);
 		expect(String(topicMock.mock.calls[0][0].text)).toContain("[tool] bash:");
 	});
 
-	it("报错入池（isError=true），成功结果不入池", async () => {
-		router.observeToolResult("bash", { command: "ls" }, true, `ETARGET No matching version ${"y".repeat(80)}`);
-		router.observeToolResult("read", { path: "/a.md" }, false, "content...");
-		await router.maybeTrigger(piStub());
+	it("报错工具行入批（[tool✗]），成功结果行不入批", async () => {
+		// 旧三信号源已拆：报错工具结果的整形入批口径见 entry-shaping shapeEntry（isError=true → [tool✗] 行；成功 → 零行）
+		mapMock.mockResolvedValue([]);
+		await router.maybeTrigger(piStub(), shapedBatch(`[tool✗] bash → ETARGET No matching version ${"y".repeat(80)}`));
 		expect(mapMock).toHaveBeenCalledTimes(1);
 		const text = String(topicMock.mock.calls[0][0].text);
 		expect(text).toContain("[tool✗] bash → ETARGET");
 		expect(text).not.toContain("content...");
 	});
 
-	it("判定后池清零：第二批重新累计", async () => {
-		mapMock.mockResolvedValue([]);
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
-		router.accumulate(assistantMsg("短回复"));
-		await router.maybeTrigger(piStub());
-		expect(mapMock).toHaveBeenCalledTimes(1);
-	});
 });
 
 describe("关键词匹配与 ephemeral 注入", () => {
 	it("关键词命中 → 未读资产 → ephemeral:hint 发出", async () => {
 		mapMock.mockResolvedValue(["git"]);
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch(`[叙述] ${longText}`));
 		expect(emitMock).toHaveBeenCalledTimes(1);
 		expect(emitMock.mock.calls[0][0]).toContain("ephemeral:hint");
 		expect(String(emitMock.mock.calls[0][1].text)).toContain("memory/git-trap--git.md");
@@ -121,75 +111,26 @@ describe("关键词匹配与 ephemeral 注入", () => {
 
 	it("关键词零命中 → 静默无提醒", async () => {
 		mapMock.mockResolvedValue(["量子纠缠"]);
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch(`[叙述] ${longText}`));
 		expect(emitMock).not.toHaveBeenCalled();
 	});
 
 	it("命中资产全部已读 → 无提醒", async () => {
 		mapMock.mockResolvedValue(["git 陷阱"]);
 		router.readTracker.recordRead("read", { path: "/w/memory/git-trap--git.md" }, false);
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch(`[叙述] ${longText}`));
 		expect(emitMock).not.toHaveBeenCalled();
 	});
 
 	it("判定返回无/空 → 静默", async () => {
 		mapMock.mockResolvedValue([]);
-		router.accumulate(assistantMsg(longText));
-		await router.maybeTrigger(piStub());
+		await router.maybeTrigger(piStub(), shapedBatch(`[叙述] ${longText}`));
 		expect(emitMock).not.toHaveBeenCalled();
 	});
 
 	it("判定抛错 → fail-open 不炸", async () => {
 		mapMock.mockResolvedValue([]);
-		router.accumulate(assistantMsg(longText));
-		await expect(router.maybeTrigger(piStub())).resolves.toBeUndefined();
-	});
-});
-
-describe("registerRouting 事件接线", () => {
-	it("message_end 五次接入后（长文本一次满池）判定发生", async () => {
-		mapMock.mockResolvedValue([]);
-		const pi = piStub();
-		registerRouting(pi);
-		pi.__handlers["message_end"][0](assistantMsg(longText));
-		await new Promise((r) => setTimeout(r, 10));
-		expect(mapMock).toHaveBeenCalledTimes(1);
-	});
-
-	it("tool_execution_start + tool_result 对账：报错入池驱动判定", async () => {
-		mapMock.mockResolvedValue([]);
-		const pi = piStub();
-		registerRouting(pi);
-		// 报错入池（tool_result 只入池不触发），message_end 短叙述补足阈值后触发判定
-		pi.__handlers["tool_execution_start"][0]({ toolName: "bash", args: { command: "npm view x" }, toolCallId: "tc1" });
-		pi.__handlers["tool_result"][0]({ toolCallId: "tc1", isError: true, result: `ETARGET ${"e".repeat(60)}` });
-		pi.__handlers["message_end"][0](assistantMsg("短。"));
-		await new Promise((r) => setTimeout(r, 10));
-		expect(mapMock).toHaveBeenCalledTimes(1);
-	});
-
-	it("read 成功经 tool_result 记入已读集合", async () => {
-		mapMock.mockResolvedValue(["git 陷阱"]);
-		const pi = piStub();
-		registerRouting(pi);
-		pi.__handlers["tool_execution_start"][0]({ toolName: "read", args: { path: "/w/memory/git-trap--git.md" }, toolCallId: "tc1" });
-		pi.__handlers["message_end"][0](assistantMsg(longText));
-		pi.__handlers["tool_result"][0]({ toolCallId: "tc1", isError: false, result: "ok" });
-		await new Promise((r) => setTimeout(r, 10));
-		expect(emitMock).not.toHaveBeenCalled();
-	});
-
-	it("message_end 的 content 为 string（UserMessage 形态）不炸：handler 链正常走完", async () => {
-		mapMock.mockResolvedValue([]);
-		const pi = piStub();
-		registerRouting(pi);
-		// 1.4.3 回归：content 字符串形态曾致 blocks.some is not a function
-		await expect(
-			pi.__handlers["message_end"][0]({ message: { role: "user", content: "纯字符串叙述长文本文本".repeat(60) } }),
-		).resolves.toBeUndefined();
-		// 未炸且未误判（string 不入池，无判定发生）
-		expect(mapMock).not.toHaveBeenCalled();
+		topicMock.mockRejectedValue(new Error("judge down"));
+		await expect(router.maybeTrigger(piStub(), shapedBatch(`[叙述] ${longText}`))).resolves.toBeUndefined();
 	});
 });

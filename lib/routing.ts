@@ -1,6 +1,6 @@
 /**
- * 记忆路由核心（判定编排层）：信号池取批 → 两段判定（S1 领域名提取 → S2 词表映射）→ 倒排匹配 → 未读/未提示过滤 → ephemeral:hint + settle-continue。
- * 信号采集见 signal-pool.ts；判定器配置见 keyword-routing.ts。
+ * 记忆路由核心（判定编排层）：游标段信号行批 → 两段判定（S1 领域名提取 → S2 词表映射）→ 倒排匹配 → 未读/未提示过滤 → ephemeral:hint + settle-continue。
+ * 信号采集见 entry-shaping.ts（条目整形，turn_end 触发链喂入）；判定器配置见 keyword-routing.ts。
  */
 import { createJudge, type JudgeInstance } from "@pi-atelier/shared-utils/judge";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -8,9 +8,8 @@ import { collectMemoryAssets, collectSpecAssets, type KnowledgeAsset } from "./a
 import { buildVocabulary, filterByVocabulary, matchAssets, buildHintText, parseKeywords, parseTopics, MAP_SYSTEM_PROMPT, TOPIC_SYSTEM_PROMPT } from "./keyword-routing";
 import { createReadTracker } from "./read-tracker";
 import { loadConfig, setRoutingConfig, type RoutingConfig } from "./routing-config";
-import { SignalPool } from "./signal-pool";
 import { PromptedSet } from "./prompted-set";
-import { loadRoutingState, purgeStaleStates, saveRoutingState } from "./routing-state";
+import { loadRoutingState, purgeStaleStates, saveRoutingState, type RoutingCursor } from "./routing-state";
 
 export { loadConfig, setRoutingConfig };
 
@@ -25,18 +24,14 @@ const JUDGED_CAP = 50;
 
 export class MemoryRouter {
 	config: RoutingConfig;
-	private pool = new SignalPool();
-
-	/** 只读可观测点：池内累计字符数（测试/诊断用，不外露池本身） */
-	get poolChars(): number {
-		return this.pool.chars;
-	}
 	private judgedBatches = new Set<string>();
 	private topicJudge: JudgeInstance<string[]> | null = null;
 	private pendingCtx: unknown = null;
 	readonly prompted = new PromptedSet();
 	/** 待注入计数：agent_before_settle 读到即消费（单次 continue），驱动下一 provider request */
 	private pendingHintCount = 0;
+	/** 判定游标（design D1）：随 RoutingState 持久化，turn_end handler 判定后推进 */
+	private cursor: RoutingCursor | null = null;
 	/** R33：session 级持久化绑定（首事件惰性恢复，重启不清零） */
 	private sessionId: string | null = null;
 	private stateDir: string | null = null;
@@ -61,6 +56,7 @@ export class MemoryRouter {
 			this.readTracker.restore(st.readPaths);
 			this.prompted.restore(st.prompted);
 		}
+		this.cursor = st?.cursor ?? null;
 		purgeStaleStates();
 	}
 
@@ -71,24 +67,24 @@ export class MemoryRouter {
 			readPaths: [...this.readTracker.snapshot()],
 			prompted: [...this.prompted.snapshot()],
 			ts: Date.now(),
+			cursor: this.cursor ?? undefined,
 		}, this.stateDir ?? undefined);
 	}
 
-	/** message_end 事件的 ExtensionContext —— judge 调 LLM 的必要通道，首个事件到达时注入 */
+	/** 边界事件（turn_end）的 ExtensionContext —— judge 调 LLM 的必要通道，首个事件到达时注入 */
 	setJudgeContext(ctx: unknown): void {
 		this.pendingCtx = ctx;
 		if (this.topicJudge) (this.topicJudge as unknown as { setContext(c: unknown): void }).setContext(ctx);
 	}
 
-	/** message_end：叙述 + 工具摘要入池 */
-	accumulate(event: unknown): void {
-		if (!this.config.enabled) return; // 快照级；跨会话 off 感知靠 maybeTrigger 热读
-		this.pool.accumulate(event);
+	/** 判定游标写入（turn_end handler 判定后推进，design D4） */
+	setCursor(c: RoutingCursor): void {
+		this.cursor = c;
 	}
 
-	/** tool_result：报错入池 */
-	observeToolResult(toolName: string, args: unknown, isError: boolean, result: unknown): void {
-		this.pool.observeToolResult(toolName, args, isError, result);
+	/** 只读可观测点：当前判定游标（turn_end handler 读游标段用；未绑定时 null） */
+	get currentCursor(): RoutingCursor | null {
+		return this.cursor;
 	}
 
 	/** agent_before_settle：消费待注入提醒——补发空消息保队列有货，continue 才合法 */
@@ -108,22 +104,20 @@ export class MemoryRouter {
 		return { readPaths: this.readTracker.snapshot().length, prompted: this.prompted.size };
 	}
 
-	async maybeTrigger(pi: ExtensionAPI, opts?: { endOfTurn?: boolean }): Promise<void> {
+	/** 判定入口（design D6）：输入 = 游标段整形行文本（阈值判定在 turn_end handler），判定后由调用方推进游标；opts.endOfTurn 的 settle-continue gate 语义保留 */
+	async maybeTrigger(pi: ExtensionAPI, batch: { lines: string[]; chars?: number }, opts?: { endOfTurn?: boolean }): Promise<void> {
 		// 配置热读：跨会话立即感知 off/N 变更（写入层为全局 settings）
 		this.config = loadConfig(this.cwd);
-		if (!this.config.enabled) {
-			this.pool.clear();
-			return;
-		}
-		const batch = this.pool.takeBatch(this.config.batchChars);
-		if (!batch) return;
+		if (!this.config.enabled) return;
+		if (batch.lines.length === 0) return;
+		const chars = batch.chars ?? batch.lines.reduce((n, l) => n + l.length, 0);
 		const narrative = batch.lines.join("\n");
 		const hash = fnv1aLite(narrative);
 		if (this.judgedBatches.has(hash)) return;
 		this.judgedBatches.add(hash);
 		if (this.judgedBatches.size > JUDGED_CAP) this.judgedBatches.clear();
 		try {
-			const keywords = await this.judgeBatch(narrative, `batch-${hash}(${batch.chars}字)`);
+			const keywords = await this.judgeBatch(narrative, `batch-${hash}(${chars}字)`);
 			if (!keywords || keywords.length === 0) return;
 
 			const assets: KnowledgeAsset[] = collectMemoryAssets(this.cwd);
